@@ -1,0 +1,16 @@
+# Inventor: file khóa, bản lưu cũ, file tạm
+*.lck
+OldVersions/
+*.bak
+~$*
+
+# Bản vẽ do rule xuất ra khi chạy thử
+2D/
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Trình soạn thảo
+.vscode/
+.vs/

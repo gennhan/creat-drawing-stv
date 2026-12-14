@@ -1,0 +1,16 @@
+# Văn bản: Git tự chuẩn hóa xuống dòng
+* text=auto
+
+# Rule iLogic: CRLF khi lấy về Windows (mở bằng Notepad vẫn đúng dòng)
+*.iLogicVb text eol=crlf
+*.md text eol=lf
+
+# File Inventor và hình ảnh: nhị phân, không so sánh nội dung
+*.idw binary
+*.ipt binary
+*.iam binary
+*.ipn binary
+*.dwg binary
+*.pdf binary
+*.png binary
+*.jpg binary
