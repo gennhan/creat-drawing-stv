@@ -9,7 +9,7 @@ Thư mục chứa ảnh dùng trong [README](../../README.md) và [hướng dẫ
 | `bang-ke.png` | Một tờ bảng kê đã chia nhóm |
 | `ban-ve-lap.png` | Một tờ bản vẽ lắp A3 ngang với hình cắt A-A |
 | `ban-ve-chi-tiet.png` | Một tờ bản vẽ chi tiết A4 |
-| `hop-tien-trinh.png` | Hộp tiến trình *Creat Drawing STV v1.0 by GenNhan* |
+| `hop-tien-trinh.png` | Hộp tiến trình *Creat Drawing STV v1.1 by GenNhan* |
 | `bao-cao.png` | Hộp báo cáo cuối khi chạy xong |
 
 Khi chèn vào README: `![Bảng kê](docs/images/bang-ke.png)`.

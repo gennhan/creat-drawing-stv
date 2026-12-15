@@ -2,6 +2,21 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 
+## 1.1 — 2026-12-15
+
+### Thêm
+
+- **Cập nhật bản vẽ đã xuất**: mở file `.idw` (thay vì `.iam`) rồi chạy rule. Tờ đã có **giữ nguyên** hình chiếu, kích thước, ghi chú; rule chỉ làm lại tờ bảng kê, thêm tờ cho cụm / chi tiết mới và **chèn đúng vị trí** theo BOM, xếp lại thứ tự tờ, đổi Part Number ở tên tờ theo PN mới. Ghép tờ với mô hình theo **file**, không theo tên tờ.
+- Khi cập nhật: **Balloon đổi số theo bảng kê mới** (Balloon lấy số từ cột Vị trí của Parts List); bản vẽ lắp đã có Balloon được **thêm Balloon cho linh kiện mới** (đặt ngoài mép hình chiếu, cần kiểm tra vị trí).
+- Khi cập nhật: giữ giá trị gõ tay ở cột *Chú thích*, *Miền* của bảng kê cũ; lưu **bản sao** `.idw` (kể cả phần chưa lưu) vào thư mục `Sao luu` trước khi sửa; không tự lưu.
+- **Mạch điện tử** (Tên gọi / Description bắt đầu bằng *Mạch* hoặc *PCB*, `MACH_TU_KHOA`): chỉ xuất **bản vẽ lắp** (hình chiếu cạnh thường, không cắt), không bảng kê, không xuất bản vẽ chi tiết các linh kiện bên trong.
+- Cập nhật **dừng ngay** nếu bản vẽ có file mô hình bị Inventor báo *missing* (ví dụ mở bản vẽ ngoài workspace của Project): khi đó hình chiếu mất liên kết và bảng kê làm lại sẽ rỗng. Từng cụm cũng được kiểm tra liên kết trước khi xóa bảng kê cũ.
+- Bản vẽ xuất ra ghi đường dẫn template vào iProperty Custom `STV Template` để lần cập nhật dùng lại đúng template.
+
+### Sửa
+
+- Bảng kê dài hơn 1 tờ: dòng tự do của Parts List nằm trong DrawingBOM, dùng chung cho mọi Parts List của cùng cụm (kể cả Parts List đã xóa), nên tờ 2 trở đi bị lặp dòng tự do. Nay tờ 1 xóa sạch dòng tự do cũ (`PartsListRow.Remove`) rồi mới chia nhóm, tờ sau chỉ xếp lại dòng giống tờ 1.
+
 ## 1.0 — 2026-12-15
 
 Bản phát hành đầu tiên với tên **Creat Drawing STV** (file `Creat_Drawing_STV.iLogicVb`, trước đây là `Creat_Drawing_BangKe.iLogicVb`).

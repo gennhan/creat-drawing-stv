@@ -88,6 +88,8 @@ flowchart LR
 | **Bố trí** | Tránh khung tên và ghi chú; tận dụng khoảng trống cạnh khung tên trên khổ A3 |
 | **Khung tên** | Tự thêm và điền ô *Tờ / Số tờ*; vật liệu, khối lượng, tỷ lệ lấy từ mô hình |
 | **Xuất file** | Lưu `<PN tổng>.idw` vào thư mục `2D` cạnh file `.iam`; hỏi ghi đè hoặc lưu bản mới; tùy chọn xuất DWG |
+| **Mạch điện tử** | Cụm có Tên gọi bắt đầu bằng *Mạch* / *PCB*: chỉ bản vẽ lắp, không bảng kê, không bản vẽ linh kiện |
+| **Cập nhật** | Chạy rule khi đang mở file `.idw`: giữ nguyên tờ đã ghi kích thước, làm lại bảng kê (Balloon đổi số theo), thêm Balloon và tờ mới đúng vị trí — xem [Cập nhật bản vẽ](#-cập-nhật-bản-vẽ-đã-xuất) |
 
 ---
 
@@ -97,7 +99,7 @@ flowchart LR
 2. **Chuẩn bị template:** chép một file `.idw` mẫu (xem [`Template/`](Template/README.md)) vào **cùng thư mục với file `.iam` tổng**.
 3. **Chuẩn bị mô hình:** điền iProperties (*Part Number*, *Comments*, *Subject*…) theo [quy ước bên dưới](#-chuẩn-bị-mô-hình).
 4. **Mở file `.iam` tổng** trong Inventor → tab **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb` → chuột phải vào rule → **Run Rule**.
-5. **Xác nhận** hộp thoại (số cụm, số chi tiết, nơi lưu) → chờ hộp tiến trình *Creat Drawing STV v1.0 by GenNhan* chạy xong → đọc **báo cáo** cuối.
+5. **Xác nhận** hộp thoại (số cụm, số chi tiết, nơi lưu) → chờ hộp tiến trình *Creat Drawing STV v1.1 by GenNhan* chạy xong → đọc **báo cáo** cuối.
 
 Kết quả nằm ở `<thư mục .iam>\2D\<PN tổng>.idw`. Hướng dẫn chi tiết từng bước: [**docs/HUONG_DAN_SU_DUNG.md**](docs/HUONG_DAN_SU_DUNG.md).
 
@@ -150,6 +152,28 @@ Ví dụ:
 
 > [!TIP]
 > Một file `.iam` **không** có đuôi `.00` (ví dụ cụm hàn) được coi là **chi tiết** và có bản vẽ chi tiết riêng.
+
+> [!NOTE]
+> **Mạch điện tử**: cụm `.iam` có đuôi `.00` mà *Comments* hoặc *Description* bắt đầu bằng **Mạch** / **PCB** (ví dụ `Mạch TBTT.01`) chỉ có **bản vẽ lắp**: không tờ bảng kê, không xuất bản vẽ chi tiết các linh kiện bên trong (Board, R1, C3…). Trong bảng kê của cụm cha, mạch vẫn nằm ở nhóm *ĐƠN VỊ LẮP*. Đổi chữ nhận diện ở `MACH_TU_KHOA`.
+
+---
+
+## 🔄 Cập nhật bản vẽ đã xuất
+
+Khi mô hình thay đổi (thêm / bớt chi tiết, đổi Part Number, đổi cấu trúc cụm) sau khi đã ghi kích thước, **không xuất lại**: mở file `.idw` đã xuất (để nó là tài liệu đang hoạt động) rồi chạy **cùng rule**. Rule tự nhận chế độ *Cập nhật*:
+
+| Đối tượng | Cách xử lý |
+| :--- | :--- |
+| Tờ bản vẽ lắp / chi tiết đã có | **Giữ nguyên** hình chiếu, kích thước, ghi chú (hình chiếu tự cập nhật theo mô hình); đổi Part Number ở đầu tên tờ theo PN mới |
+| Tờ bảng kê | Làm lại theo BOM mới (chia nhóm, đánh lại vị trí); giữ giá trị gõ tay ở cột *Chú thích*, *Miền* |
+| Balloon trên bản vẽ lắp | **Tự đổi số** theo bảng kê mới; tờ đã có Balloon được thêm Balloon cho linh kiện mới (kiểm tra vị trí) |
+| Cụm / chi tiết mới | Tạo tờ như khi xuất mới, **chèn đúng vị trí** theo BOM |
+| Tờ không còn trong mô hình | Giữ nguyên, dời xuống cuối, liệt kê trong báo cáo để xóa tay |
+
+Tờ được ghép với mô hình theo **file** mà hình chiếu / Parts List tham chiếu, nên đổi Part Number hay tên tờ không làm mất liên kết. Bản vẽ phải nằm trong workspace của Project đang dùng (không có file mô hình *missing*), nếu không rule dừng và không sửa gì. Trước khi sửa, rule lưu bản sao vào thư mục `Sao luu` cạnh file `.idw`; sau khi chạy, bản vẽ **chưa được lưu**: kiểm tra rồi bấm *Save*.
+
+> [!WARNING]
+> Ghi chú có ghi số vị trí (ví dụ *"vị trí 1 ÷ 7"* trong *YÊU CẦU KỸ THUẬT*) là chữ tĩnh: phải sửa tay nếu số vị trí đã đổi.
 
 ---
 
@@ -299,7 +323,7 @@ sequenceDiagram
 > - hoặc sửa `THU_MUC_XUAT` trong rule thành một đường dẫn đầy đủ nằm trong `CAD-Workspace\Inventor`.
 
 > [!WARNING]
-> - **Số chú dẫn trên bản vẽ lắp**: số vị trí trên bảng kê đã được rule đánh lại theo nhóm, khác số *Item* trong BOM của mô hình. Khi đặt chú dẫn (balloon), hãy đối chiếu với cột *Vị trí* của tờ bảng kê.
+> - **Số chú dẫn trên bản vẽ lắp**: số vị trí trên bảng kê đã được rule đánh lại theo nhóm, khác số *Item* trong BOM của mô hình. Balloon đặt trên bản vẽ lắp tự lấy số theo cột *Vị trí* của tờ bảng kê (và đổi theo khi cập nhật).
 > - **Dung sai chung**: yêu cầu kỹ thuật trong template mẫu ghi `TCVN 2263-1:2007-mk`; skill sẽ thay bằng `ISO 2768-mK` theo quy định STV.
 > - **Chi tiết tiêu chuẩn trong hình cắt lắp**: theo TCVN, bu lông, đai ốc, trục đặc… không cắt dọc. Rule chưa xử lý riêng việc này, cần kiểm tra khi hoàn thiện bản vẽ lắp.
 
@@ -318,6 +342,9 @@ Mọi tùy chọn nằm ở phần `CẤU HÌNH` đầu file rule, mỗi dòng c
 | `HINH_CAT_CANH` | `True` | Hình chiếu cạnh là hình cắt A-A |
 | `BK_CHIA_NHOM` | `True` | Chia nhóm bảng kê |
 | `XUAT_DWG` | `False` | Xuất thêm DWG |
+| `MACH_TU_KHOA` | `{"mach", "pcb"}` | Chữ đầu Tên gọi / Description nhận diện mạch điện tử (chỉ bản vẽ lắp) |
+| `CN_LAM_LAI_BANG_KE` | `True` | Khi cập nhật: làm lại tờ bảng kê |
+| `CN_THEM_BALLOON` | `True` | Khi cập nhật: thêm Balloon cho linh kiện mới |
 
 Danh sách đầy đủ: [**docs/CAU_HINH.md**](docs/CAU_HINH.md).
 
@@ -329,7 +356,10 @@ Cuối mỗi lần chạy, rule hiện **báo cáo** gồm số tờ, số lỗi
 
 | Ghi chú / hiện tượng | Nguyên nhân | Cách xử lý |
 | :--- | :--- | :--- |
-| *Hãy mở file lắp tổng (.iam)…* | Tài liệu đang mở không phải `.iam` | Mở file lắp tổng rồi chạy lại |
+| *Hãy mở file lắp tổng (.iam)…* | Tài liệu đang mở không phải `.iam` / `.idw` | Mở file lắp tổng (xuất mới) hoặc file `.idw` đã xuất (cập nhật) rồi chạy lại |
+| *Chưa đặt được Balloon…* | Linh kiện bị che khuất trên mọi hình chiếu của bản vẽ lắp | Đặt Balloon tay (hoặc thêm hình chiếu / hình cắt thấy linh kiện) |
+| *Bản vẽ có … file mô hình không tìm thấy* | Bản vẽ mở ngoài workspace của Project (`.ipj`) hoặc mô hình bị dời | Mở bằng đúng Project, hoặc *Manage › Replace / Resolve Link* rồi chạy lại |
+| *Tờ không còn trong mô hình* | Chi tiết / cụm đã bị xóa hoặc thay file khỏi mô hình | Kiểm tra rồi xóa tờ nếu không cần |
 | *Không có file template .idw trong thư mục…* | Chưa chép template cạnh `.iam` | Chép file mẫu từ [`Template/`](Template/README.md) |
 | *Template thiếu sheet "…"* | Tên sheet mẫu sai | Đổi tên sheet thành `Bang ke`, `Ban ve lap`, `BVCT` |
 | *… có đuôi .00 nhưng là chi tiết (.ipt)* | Part Number của chi tiết đặt nhầm đuôi cụm | Sửa Part Number |

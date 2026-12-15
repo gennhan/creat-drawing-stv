@@ -103,11 +103,23 @@ D:\Du_an\Coc_nhiet_luong\
 | **Xác nhận** | Template dùng; số cụm lắp, số bản vẽ chi tiết; số dòng sản phẩm mua và chi tiết tiêu chuẩn không xuất 2D; nơi lưu | **Yes** chạy · **No** dừng |
 | **Đã có bản xuất** *(nếu có)* | Thư mục `2D` đã có `<PN tổng>.idw` | **Yes** ghi đè · **No** lưu bản mới thêm `_yyyyMMdd_HHmm` · **Cancel** dừng |
 
-4. Hộp tiến trình **Creat Drawing STV v1.0 by GenNhan** hiện từng mục `(i/n) <Part Number> <tên file>`.
+4. Hộp tiến trình **Creat Drawing STV v1.1 by GenNhan** hiện từng mục `(i/n) <Part Number> <tên file>`.
 5. **Báo cáo** cuối gồm: thời gian chạy; số tờ bảng kê, bản vẽ lắp, bản vẽ chi tiết; số tờ A3 ngang, số tờ có hình cắt; số lỗi; file đã lưu; tối đa 25 ghi chú.
 
 > [!NOTE]
 > Rule **không sửa mô hình** (ngoại trừ việc bật Structured BOM nếu cần) và **không sửa template**: bản vẽ được tạo từ một bản sao tạm của template. Số vị trí trên bảng kê chỉ được đánh lại trong Parts List của bản vẽ, BOM của mô hình giữ nguyên.
+
+---
+
+### 4.1. Cập nhật bản vẽ đã xuất
+
+Khi mô hình thay đổi sau khi đã ghi kích thước:
+
+1. Mở file `.idw` đã xuất (mô hình `.iam` tổng mở kèm theo), để bản vẽ là tài liệu đang hoạt động.
+2. **Run Rule** `Creat_Drawing_STV` như trên. Rule nhận chế độ *Cập nhật* và hỏi xác nhận: số bản vẽ giữ nguyên, số bảng kê làm lại, danh sách bản vẽ mới, tờ không còn trong mô hình.
+3. Rule lưu bản sao vào thư mục `Sao luu` cạnh file `.idw`, rồi làm lại bảng kê, thêm Balloon và tờ mới, xếp lại thứ tự tờ.
+4. Đọc **báo cáo**: tờ có Balloon mới (kiểm tra vị trí), linh kiện chưa đặt được Balloon, tờ không còn trong mô hình. Sửa tay các ghi chú có ghi số vị trí cũ.
+5. Kiểm tra xong thì bấm **Save** (rule không tự lưu).
 
 ---
 
@@ -201,6 +213,12 @@ Không, trừ khi một cụm chưa bật Structured BOM: rule bật lên để 
 
 **Vì sao số vị trí trên bảng kê khác với BOM?**
 Rule đánh lại vị trí theo nhóm *ĐƠN VỊ LẮP → CHI TIẾT → SẢN PHẨM MUA* để chạy liên tục 1…n. Việc này chỉ ghi đè trong Parts List của bản vẽ.
+
+**Đã ghi kích thước rồi mà mô hình thay đổi thì làm sao?**
+Mở file `.idw` rồi chạy lại rule (mục [4.1](#41-cập-nhật-bản-vẽ-đã-xuất)). Tờ đã có giữ nguyên, chỉ bảng kê được làm lại và các tờ mới được chèn vào đúng vị trí.
+
+**Mạch điện tử có xuất bản vẽ linh kiện không?**
+Không. Cụm có tên gọi bắt đầu bằng *Mạch* / *PCB* chỉ có bản vẽ lắp (`MACH_TU_KHOA`).
 
 **Một chi tiết dùng ở nhiều cụm thì sao?**
 Chi tiết chỉ có một bản vẽ, đặt ở cụm gặp đầu tiên khi duyệt BOM. Các bảng kê khác vẫn liệt kê nó với khổ giấy tương ứng.

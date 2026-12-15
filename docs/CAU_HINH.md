@@ -8,7 +8,7 @@ Mọi biến nằm ở phần `' ===== CẤU HÌNH =====` đầu file [`Creat_Dr
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
-| `TIEU_DE` | `"Creat Drawing STV v1.0 by GenNhan"` | Tiêu đề hộp tiến trình và các hộp thoại (tên công cụ, phiên bản, tác giả) |
+| `TIEU_DE` | `"Creat Drawing STV v1.1 by GenNhan"` | Tiêu đề hộp tiến trình và các hộp thoại (tên công cụ, phiên bản, tác giả) |
 | `HOI_XAC_NHAN` | `True` | Hỏi xác nhận trước khi xuất (báo số tờ sẽ tạo) |
 | `SHEET_BANG_KE` | `"Bang ke"` | Tên sheet mẫu bảng kê trong template |
 | `SHEET_BAN_VE_LAP` | `"Ban ve lap"` | Tên sheet mẫu bản vẽ lắp |
@@ -34,6 +34,25 @@ Mọi biến nằm ở phần `' ===== CẤU HÌNH =====` đầu file [`Creat_Dr
 | `DUOI_CUM` | `".00"` | Part Number của file `.iam` kết thúc bằng đuôi này là cụm có bảng kê + bản vẽ lắp |
 | `CHI_TIET_TRUOC_CUM_CON` | `True` | `True`: BK → BL → chi tiết của cụm, rồi mới đến cụm con. `False`: cụm con xen kẽ chi tiết theo thứ tự sắp xếp |
 | `SAP_XEP_THEO_PN` | `True` | `True`: trong mỗi cụm xếp theo Part Number. `False`: theo số vị trí trong BOM |
+| `MACH_TU_KHOA` | `{"mach", "pcb"}` | Cụm có *Comments* hoặc *Description* bắt đầu bằng một chữ này (không dấu, không phân biệt hoa thường) là **mạch điện tử**: chỉ bản vẽ lắp, không bảng kê, không xuất bản vẽ chi tiết linh kiện bên trong |
+| `MACH_HINH_CAT` | `False` | Bản vẽ lắp mạch điện tử: `False` = hình chiếu cạnh thường (không cắt) |
+
+## Cập nhật bản vẽ đã xuất
+
+Dùng khi chạy rule lúc đang mở file `.idw` (xem [README](../README.md#-cập-nhật-bản-vẽ-đã-xuất)).
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `TEN_IPROP_TEMPLATE` | `"STV Template"` | iProperty Custom ghi đường dẫn template lúc xuất; lần cập nhật dùng lại (không có thì tìm `.idw` cạnh `.iam`, bỏ qua chính bản vẽ đang cập nhật) |
+| `SAO_LUU_TRUOC_CAP_NHAT` | `True` | Lưu bản sao `.idw` (kể cả phần chưa lưu) trước khi sửa |
+| `THU_MUC_SAO_LUU` | `"Sao luu"` | Thư mục con cạnh file `.idw` chứa bản sao |
+| `CN_LAM_LAI_BANG_KE` | `True` | Làm lại tờ bảng kê theo BOM mới; Balloon trên bản vẽ lắp đổi số theo |
+| `CN_GIU_COT_BK` | `{"chu thich", "mien"}` | Cột bảng kê gõ tay được chép từ bảng kê cũ sang bảng kê mới (ghép theo file của dòng) |
+| `CN_THEM_BALLOON` | `True` | Bản vẽ lắp đã có Balloon: thêm Balloon cho linh kiện chưa có |
+| `CN_BALLOON_CACH` | `10` | mm, Balloon mới đặt cách mép hình chiếu |
+| `CN_BALLOON_KHE` | `9` | mm, khoảng cách tối thiểu giữa hai Balloon |
+| `CN_SAP_XEP_TO` | `True` | Xếp lại thứ tự tờ theo BOM (tờ mới chèn đúng chỗ) |
+| `CN_DOI_TEN_TO` | `True` | Tờ đã có: thay Part Number ở đầu tên tờ bằng PN hiện tại |
 
 ## Ghi chú mẫu
 
