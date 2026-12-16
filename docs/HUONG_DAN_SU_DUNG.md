@@ -52,10 +52,13 @@ Rule nằm trong danh sách External Rules ở mọi lần mở Inventor sau đ�
 
 ### 3.1. Cấu trúc thư mục
 
+> [!TIP]
+> Bộ khung thư mục mẫu, có README ghi cần file nào ở từng cấp: [`Mau_du_an/`](../Mau_du_an/README.md). Chép thư mục đó làm điểm bắt đầu cho dự án mới.
+
 ```text
 D:\Du_an\Coc_nhiet_luong\
 ├── coc_nhiet_luong.iam        ← file lắp tổng (mở file này để chạy rule)
-├── BV-Coc_nhiet_luong.idw     ← template, chép từ thư mục Template\
+├── PCB\                       ← (nếu có mạch điện tử) BOM, ảnh sơ đồ Altium
 ├── than_coc.ipt
 ├── num_dieu_chinh_khi.iam
 ├── ...
@@ -63,18 +66,24 @@ D:\Du_an\Coc_nhiet_luong\
     └── 06.TB-CNLCT.00.00.00.idw
 ```
 
-- Chỉ nên có **một** file `.idw` cạnh file `.iam` tổng. Nếu có nhiều file, rule hỏi chọn template.
+- Template lấy từ `TEMPLATE_CHUAN` (một file chuẩn cho mọi dự án, tên người nhập bằng hộp thoại). Chỉ khi để `TEMPLATE_CHUAN = ""` rule mới tìm file `.idw` cạnh file `.iam` tổng (nhiều file thì hỏi chọn).
 - Đừng lưu bản vẽ xuất ra cạnh file `.iam`, vì lần chạy sau rule sẽ coi nó là một template. Vì vậy mặc định rule lưu vào thư mục con `2D`.
 
 ### 3.2. iProperties
 
-| iProperty | Thẻ trong hộp iProperties | Ví dụ | Ghi chú |
-| :--- | :--- | :--- | :--- |
-| **Part Number** | Project | `06.TB-CNLCT.01.00.00` | Cụm có bảng kê + bản vẽ lắp: đuôi `.00` và là file `.iam` |
-| **Comments** | Summary | `Núm điều chỉnh khí` | Tên gọi; trống thì dùng *Description* |
-| **Subject** | Summary | `CỐC NHIỆT LƯỢNG CỠ TO` | Tên tài liệu ở dòng *TÀI LIỆU* của bảng kê cụm |
-| **Material** | Physical | `Thép C45` | Ô vật liệu của khung tên (tùy template) |
-| **Project**, **Description** | Project | | Tùy template |
+> [!IMPORTANT]
+> **Bắt buộc trước khi chạy rule**: file lắp tổng có **Part Number đầy đủ, đuôi `.00`** (thiếu thì rule dừng), và mọi file sẽ có bản vẽ điền đủ **Comments, Description, Subject, Project** (chi tiết `.ipt` thêm **Material**). Rule liệt kê file thiếu trong hộp xác nhận; nên bấm **No**, điền đủ rồi chạy lại.
+
+| iProperty | Thẻ trong hộp iProperties | Áp dụng | Ví dụ | Hiện ở đâu |
+| :--- | :--- | :--- | :--- | :--- |
+| **Part Number** | Project | Mọi file có bản vẽ | `25.TB-MP-HLCTĐK.01.02.00.00` | Ký hiệu khung tên, bảng kê, tên tờ. Cụm / mạch: đuôi `.00` |
+| **Comments** | Summary | Mọi file có bản vẽ | `Hộp điều khiển trung gian` | Tên gọi trong bảng kê, tên tờ. Mạch: bắt đầu *Mạch* |
+| **Description** | Project | Mọi file có bản vẽ | `Hộp điều khiển trung gian` | Tên gọi dự phòng; ô mô tả (tùy template) |
+| **Subject** | Summary | Mọi file có bản vẽ | `HỘP ĐIỀU KHIỂN TRUNG GIAN` | Ô tên lớn của khung tên; dòng *TÀI LIỆU* của bảng kê |
+| **Project** | Project | Mọi file có bản vẽ | `ĂNG TEN TRUYỀN NHẬN DỮ LIỆU` | Ô trên cùng của khung tên (tên cụm cha) |
+| **Material** | Physical | Chi tiết `.ipt` | `Hợp kim nhôm 6061` | Ô vật liệu bản vẽ chi tiết (không để *Generic*) |
+
+Chi tiết mua (*Purchased*, không Part Number, Content Center) không có bản vẽ nên không cần các iProperty trên.
 
 ### 3.3. Cấu trúc BOM
 
@@ -89,25 +98,102 @@ D:\Du_an\Coc_nhiet_luong\
 > [!TIP]
 > Rule dùng **Structured BOM**. Nếu cụm nào chưa bật, rule tự bật và ghi chú trong báo cáo; Inventor sẽ hỏi lưu file `.iam` đó khi đóng.
 
+### 3.4. Nguồn cho bản vẽ mạch điện tử
+
+Mỗi mạch cần 3 nguồn. Rule tự tìm, rồi hiện hộp thoại *Mạch điện tử* để xác nhận hoặc chọn lại bằng nút `...`.
+
+| Nguồn | Dùng cho | Bắt buộc |
+| :--- | :--- | :---: |
+| **Mô hình 3D** của mạch (`.iam` hoặc `.ipt`, thường import từ STEP của Altium) nằm trong cụm cha | BL, 3 tờ tấm mạch, khung tên | ✅ |
+| **File BOM** Altium (`.xlsx` hoặc `.csv`) | Tờ KM (bảng thống kê linh kiện) | Không có: KM để trống |
+| **Ảnh sơ đồ nguyên lý** (`.jpg`, `.png`, `.bmp`) | Tờ BS, mỗi ảnh 1 tờ | Không có: không tạo BS |
+
+#### Mô hình mạch
+
+- **Part Number** đuôi `.00`, ví dụ `25.TB-MP-HLCTĐK.01.02.01.00`. Tấm mạch tự mang PN `.01`.
+- **Comments** (hoặc *Description*) bắt đầu bằng **Mạch** / **PCB**, ví dụ `Mạch TBTT.01`. Phần sau chữ *Mạch* (`TBTT.01`) là **mã mạch** dùng để tìm thư mục nguồn.
+- **Subject**: tên hiện ở khung tên (`MẠCH TBTT.01`); **Project**: tên cụm cha ở ô trên cùng khung tên bản vẽ lắp.
+- Tấm mạch = linh kiện mỏng (dày ≤ 6 mm) có diện tích lớn nhất; linh kiện tên `Board…` (Altium) được ưu tiên. Mặt có nhiều linh kiện là *mặt trên*.
+
+#### Thư mục nên tổ chức
+
+Mỗi mạch **một thư mục riêng**, tên chứa **mã mạch**, đặt trong thư mục dự án (thư mục chứa `.iam` tổng):
+
+```text
+D:\ST-Viet\2026\V1\HS-19102026\          ← thư mục dự án
+├── BVL-3D.iam                           ← file lắp tổng (mở file này để chạy rule)
+└── PCB\
+    ├── Project Outputs for 1. Mạch TBTT.01\     ← tên chứa "TBTT.01"
+    │   ├── BOM\
+    │   │   └── Bill of Materials-1. TBTT V4.xlsx
+    │   ├── Ảnh schematic\                       ← tên chứa "sch" (hoặc "sơ đồ")
+    │   │   ├── TBTT_1.jpg                       ← BS tờ 1
+    │   │   ├── TBTT_2.jpg                       ← BS tờ 2
+    │   │   ├── TBTT_3.jpg                       ← BS tờ 3
+    │   │   └── TBTT_4.jpg                       ← ảnh layout PCB: tự bỏ
+    │   └── ExportSTEP\
+    │       └── 1. TBTT V4.step  (+ .iam / .ipt sau khi import)
+    ├── Project Outputs for 2. Mạch TBMT.01\
+    └── ...
+```
+
+#### Rule tìm nguồn theo thứ tự
+
+1. **Thư mục có tên chứa mã mạch** (bỏ dấu, không phân biệt hoa thường), sâu tối đa 4 cấp trong thư mục dự án. Không thấy thì tìm tiếp ở thư mục cha, rồi thư mục ông (`MACH_CAP_CHA = 2`), để mở cụm con ở thư mục con vẫn tìm ra `PCB\`. Bỏ qua thư mục `OldVersions`, `Sao luu`, `2D`.
+2. **Quanh file mô hình mạch**: thư mục chứa file và thư mục cha của nó. Kiểu xuất của Altium `…\Project Outputs for X\ExportSTEP\X.iam` thì BOM và ảnh ở thư mục cha vẫn được tìm thấy.
+
+Trong mỗi thư mục tìm được (và thư mục con 2 cấp):
+
+- **BOM**: file `.xlsx` / `.csv` có tên chứa `Bill of Materials`; không có thì file tên chứa `bom` hoặc nằm trong thư mục `BOM`. Bỏ file tạm `~$…`.
+- **Ảnh sơ đồ**: mọi ảnh trong thư mục có tên chứa `sch` hoặc `sơ đồ`, **xếp theo tên file** (mỗi ảnh 1 tờ BS theo thứ tự đó). Ảnh layout PCB (màu xanh lá, tím, vàng ô liu của Altium) bị loại tự động.
+
+Lựa chọn cuối cùng (sau hộp thoại) được **nhớ** trong iProperty Custom của `.iam` tổng (`STV Mạch <PN> BOM`, `STV Mạch <PN> Ảnh`); lần sau rule dùng lại, không tìm nữa.
+
+#### File BOM
+
+Xuất từ Altium (*Bill of Materials*), trang tính đầu tiên, có **dòng tiêu đề** gồm các cột (thứ tự tùy ý):
+
+| Cột | Bắt buộc | Dùng cho |
+| :--- | :---: | :--- |
+| `Designator` | ✅ | Ký hiệu, cách nhau bằng dấu phẩy: `C3, C4, C5` → gộp thành `C3–C5` |
+| `Quantity` / `Qty` | Nên có | Số lượng (thiếu thì đếm ký hiệu) |
+| `Comment` / `Name` / `Value` | ✅ | Giá trị, mã linh kiện: `100nF`, `TPS54531DDAR` |
+| `Footprint` | Nên có | Cỡ vỏ trong tên: `CAP-0805` → `Tụ điện 100nF 0805` |
+| `Description` | Tùy | Dự phòng khi không đoán được tên |
+
+Tên tiếng Việt suy theo chữ đầu ký hiệu: `R` điện trở, `C` tụ điện (`Cap Pol` → tụ hóa), `LED` đèn LED, `D` điốt, `Q` transistor, `L` cuộn cảm, `F` cầu chì, `O`/`Y` thạch anh, `BZ` còi, `BT` nút bấm, `E` mô đun LoRa, `U`/`B` vi mạch, `H`/`T`/`USB` đầu nối… Linh kiện phải đoán tên được liệt kê trong báo cáo để sửa tay trên tờ KM.
+
+#### Ảnh sơ đồ
+
+- Mỗi trang sơ đồ **một file ảnh**, đủ nét để in A3 (ảnh xuất từ Altium khoảng 2000 × 3300 px là đủ). Ảnh dọc → tờ A3 đứng, ảnh ngang → A3 ngang.
+- Đặt tên để **xếp đúng thứ tự** theo tên: `TBTT_1.jpg`, `TBTT_2.jpg`… Từ 10 trang trở lên dùng 2 chữ số (`_01`, `_02`…), vì `_10` xếp trước `_2`.
+- Ảnh được nhúng vào bản vẽ (`MACH_ANH_LIEN_KET = False`), nên sau này dời hay xóa thư mục ảnh vẫn không mất.
+
+> [!TIP]
+> Hai mạch dùng chung một bộ Altium (ví dụ TBTT và TBMT) thì nên chép thành **hai thư mục riêng** mang đúng mã từng mạch. Nếu không, rule chỉ tìm thấy nguồn quanh file mô hình, hoặc bạn phải chọn tay trong hộp thoại.
+
 ---
 
 ## 4. Chạy rule
 
-1. Mở **file lắp tổng** `.iam`, để nó là tài liệu đang hoạt động.
+1. Mở **file lắp tổng** `.iam`, để nó là tài liệu đang hoạt động. Kiểm tra lại mục [3.2](#32-iproperties): Part Number tổng đủ đuôi `.00`, iProperties đầy đủ.
 2. Trong **iLogic Browser** → **External Rules** → chuột phải `Creat_Drawing_STV` → **Run Rule**.
 3. Trả lời các hộp thoại:
 
 | Hộp thoại | Nội dung | Lựa chọn |
 | :--- | :--- | :--- |
 | **Chọn template** *(chỉ khi có nhiều `.idw`)* | Danh sách file `.idw` trong thư mục | Chọn file mẫu |
-| **Xác nhận** | Template dùng; số cụm lắp, số bản vẽ chi tiết; số dòng sản phẩm mua và chi tiết tiêu chuẩn không xuất 2D; nơi lưu | **Yes** chạy · **No** dừng |
+| **Thiếu Part Number tổng** *(nếu có)* | File lắp tổng chưa có PN hoặc không đuôi `.00` | Rule dừng: điền PN rồi chạy lại |
+| **Xác nhận** | Template dùng; số cụm lắp, số bản vẽ chi tiết, số mạch; số dòng sản phẩm mua và chi tiết tiêu chuẩn không xuất 2D; nơi lưu; **cảnh báo file thiếu iProperties** | **Yes** chạy · **No** dừng (nên chọn khi có cảnh báo) |
 | **Đã có bản xuất** *(nếu có)* | Thư mục `2D` đã có `<PN tổng>.idw` | **Yes** ghi đè · **No** lưu bản mới thêm `_yyyyMMdd_HHmm` · **Cancel** dừng |
+| **Khung tên** | Tên người theo 6 chức danh, ngày, đơn vị (2 dòng), 3 ô dấu (A, T, B, I). Lần đầu điền sẵn chữ của template, lần sau điền lại giá trị đã nhập cho dự án | **OK** · **Hủy** dừng |
+| **Mạch điện tử** *(nếu có mạch)* | Mỗi mạch: file BOM Altium và các ảnh sơ đồ rule tự tìm được; nút `...` để chọn lại | **OK** · **Hủy** dừng |
 
-4. Hộp tiến trình **Creat Drawing STV v1.1 by GenNhan** hiện từng mục `(i/n) <Part Number> <tên file>`.
+4. Hộp tiến trình **Creat Drawing STV v1.2 by GenNhan** hiện từng mục `(i/n) <Part Number> <tên file>`.
 5. **Báo cáo** cuối gồm: thời gian chạy; số tờ bảng kê, bản vẽ lắp, bản vẽ chi tiết; số tờ A3 ngang, số tờ có hình cắt; số lỗi; file đã lưu; tối đa 25 ghi chú.
 
 > [!NOTE]
-> Rule **không sửa mô hình** (ngoại trừ việc bật Structured BOM nếu cần) và **không sửa template**: bản vẽ được tạo từ một bản sao tạm của template. Số vị trí trên bảng kê chỉ được đánh lại trong Parts List của bản vẽ, BOM của mô hình giữ nguyên.
+> Rule **không sửa hình học mô hình** (chỉ bật Structured BOM nếu cần và ghi giá trị hộp thoại khung tên / nguồn mạch vào iProperty Custom của `.iam` tổng để lần sau điền lại, nên Inventor sẽ hỏi lưu `.iam`) và **không sửa template**: bản vẽ được tạo từ một bản sao tạm của template. Số vị trí trên bảng kê chỉ được đánh lại trong Parts List của bản vẽ, BOM của mô hình giữ nguyên.
 
 ---
 
@@ -131,7 +217,8 @@ Trước khi sang bước 2, nên xem nhanh tập bản vẽ:
 - [ ] **Bản vẽ lắp**: A3 ngang, hướng hình chiếu đứng đúng tư thế làm việc.
 - [ ] **Bản vẽ chi tiết**: hình chiếu đứng thể hiện nhiều hình dạng nhất, cạnh dài nằm ngang.
 - [ ] **Hình cắt A-A**: có ý nghĩa với chi tiết. Với chi tiết dạng dây hoặc thanh cong, mặt cắt ở giữa có thể chỉ là một chấm nhỏ; khi đó thay bằng hình cắt khác ở bước 2.
-- [ ] **Khung tên**: ô *Tờ / Số tờ*, ký hiệu, tên, tỷ lệ, vật liệu, khối lượng.
+- [ ] **Khung tên**: tên người, ngày, đơn vị, dấu (sửa sau ở *iProperties > Custom*, mục `STV …`); số tờ; ký hiệu, tên, tỷ lệ, vật liệu, khối lượng.
+- [ ] **Mạch điện tử**: tên gọi linh kiện mà báo cáo yêu cầu kiểm tra (tụ hóa, đầu nối…); ảnh sơ đồ đủ và đúng thứ tự; kích thước bao tấm mạch.
 - [ ] **Ghi chú** trong báo cáo: xử lý từng mục (xem [Xử lý sự cố](../README.md#-xử-lý-sự-cố)).
 
 ---
@@ -202,7 +289,7 @@ Ví dụ thường gặp:
 | Cho phép tỷ lệ 1:2.5 | Thêm `1 / 2.5` vào `TY_LE_CHUAN` (giữ thứ tự từ lớn đến nhỏ) |
 | Cụm dùng đuôi Part Number khác | `DUOI_CUM = ".000"` |
 | Xuất thêm DWG | `XUAT_DWG = True` |
-| Đổi tiêu đề, phiên bản trên hộp thoại | `TIEU_DE = "Creat Drawing STV v1.1 by GenNhan"` |
+| Đổi tiêu đề, phiên bản trên hộp thoại | `TIEU_DE = "Creat Drawing STV v1.2 by GenNhan"` |
 
 ---
 
@@ -218,7 +305,10 @@ Rule đánh lại vị trí theo nhóm *ĐƠN VỊ LẮP → CHI TIẾT → SẢ
 Mở file `.idw` rồi chạy lại rule (mục [4.1](#41-cập-nhật-bản-vẽ-đã-xuất)). Tờ đã có giữ nguyên, chỉ bảng kê được làm lại và các tờ mới được chèn vào đúng vị trí.
 
 **Mạch điện tử có xuất bản vẽ linh kiện không?**
-Không. Cụm có tên gọi bắt đầu bằng *Mạch* / *PCB* chỉ có bản vẽ lắp (`MACH_TU_KHOA`).
+Không. Mạch (tên gọi bắt đầu bằng *Mạch* / *PCB*, `MACH_TU_KHOA`) có bộ BK, BL, KM (từ BOM Altium), BS (ảnh sơ đồ), tấm mạch 3 tờ; linh kiện bên trong chỉ nằm trong bảng KM.
+
+**Sao Inventor không còn hỏi số tờ?**
+Bản 1.2 bỏ ô nhập (Prompt) *Tờ / Số tờ*; số tờ là chữ trên sketch `STV So to` của từng tờ. Chạy chế độ cập nhật trên bản vẽ cũ để gỡ ô nhập đã có.
 
 **Một chi tiết dùng ở nhiều cụm thì sao?**
 Chi tiết chỉ có một bản vẽ, đặt ở cụm gặp đầu tiên khi duyệt BOM. Các bảng kê khác vẫn liệt kê nó với khổ giấy tương ứng.

@@ -8,7 +8,8 @@ Mọi biến nằm ở phần `' ===== CẤU HÌNH =====` đầu file [`Creat_Dr
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
-| `TIEU_DE` | `"Creat Drawing STV v1.1 by GenNhan"` | Tiêu đề hộp tiến trình và các hộp thoại (tên công cụ, phiên bản, tác giả) |
+| `TIEU_DE` | `"Creat Drawing STV v1.2 by GenNhan"` | Tiêu đề hộp tiến trình và các hộp thoại (tên công cụ, phiên bản, tác giả) |
+| `TEMPLATE_CHUAN` | `"…\Template\STV-Inventor 2021.idw"` | Template dùng cho mọi dự án. `""` hoặc file không tồn tại: dùng file `.idw` cạnh `.iam` tổng (nhiều file thì hỏi chọn) |
 | `HOI_XAC_NHAN` | `True` | Hỏi xác nhận trước khi xuất (báo số tờ sẽ tạo) |
 | `SHEET_BANG_KE` | `"Bang ke"` | Tên sheet mẫu bảng kê trong template |
 | `SHEET_BAN_VE_LAP` | `"Ban ve lap"` | Tên sheet mẫu bản vẽ lắp |
@@ -16,7 +17,23 @@ Mọi biến nằm ở phần `' ===== CẤU HÌNH =====` đầu file [`Creat_Dr
 | `XOA_SHEET_MAU` | `True` | Xóa 3 sheet mẫu khỏi bản vẽ xuất ra sau khi tạo xong |
 | `KHUNG_DU_PHONG` | `"KV"` | Khung bản vẽ dùng khi template thiếu sheet mẫu |
 | `KHUNG_TEN_DU_PHONG` | `"KTM"` | Khung tên dùng khi template thiếu sheet mẫu |
-| `DIEN_TO_SO_TO` | `True` | Thêm ô nhập sau chữ *Tờ:*, *Số tờ:* của khung tên (chỉ trong bản vẽ xuất ra) và điền số tờ |
+| `DIEN_TO_SO_TO` | `True` | Ghi số tờ bằng chữ ngay sau nhãn *Tờ:*, *Số tờ:* của khung tên (sketch `STV So to` của từng tờ). Không dùng ô nhập Prompt nên Inventor không hỏi số tờ |
+| `SO_TO_DINH_DANG` | `"00"` | Dạng số tờ: `1` → `01` |
+| `SO_TO_CACH` | `1.5` | mm, số tờ cách chữ *Tờ:* |
+
+## Khung tên
+
+Hộp thoại hỏi khi chạy rule. Giá trị ghi vào iProperty Custom của bản vẽ (`KT_IPROP` + tên mục); các ô tương ứng của **mọi** khung tên đổi thành trường iProperty đó (template giữ nguyên). Rule nhận ô theo vị trí: ô tên và ô ngày cùng hàng, bên phải nhãn chức danh; ô đơn vị nằm dưới hàng *Tờ:*; các ô dấu là các ô của hàng ngay dưới nhãn *Dấu*.
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `HOI_KHUNG_TEN` | `True` | `False`: không hỏi, dùng giá trị lần trước (iProperty `.iam` tổng) hoặc chữ đang ghi trong template |
+| `KT_CHUC_DANH` | `{"C.N.N.V", "Tổ trưởng", "Thiết kế", "Kiểm tra", "K.T.T.C", "Vẽ"}` | Nhãn chức danh trong khung tên (so khớp bỏ dấu, bỏ dấu chấm, khoảng trắng) |
+| `KT_DAU` | `{"", "A", "T", "B", "I"}` | Gợi ý cho ô dấu (gõ chữ khác cũng được) |
+| `KT_SO_O_DAU` | `3` | Số ô dấu |
+| `KT_IPROP` | `"STV "` | Tiền tố iProperty: `STV Thiết kế`, `STV Ngày`, `STV Đơn vị 1`, `STV Dấu 1`… |
+| `KT_TAT` | `" (tắt)"` | iProperty tên viết tắt (`STV Thiết kế (tắt)` = `V.T. Trung`) dùng cho khung tên rút gọn `… 2` |
+| `KT_DINH_DANG_NGAY` | `"M/yyyy"` | Ngày mặc định khi dự án chưa nhập lần nào (tháng hiện tại) |
 
 ## Xuất file
 
@@ -31,11 +48,43 @@ Mọi biến nằm ở phần `' ===== CẤU HÌNH =====` đầu file [`Creat_Dr
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
+| `KIEM_TRA_IPROP` | `True` | Kiểm tra trước khi xuất: file lắp tổng thiếu Part Number / không đuôi `DUOI_CUM` thì dừng; file thiếu iProperty (`IPROP_CAN`, Material với chi tiết) thì cảnh báo ở hộp xác nhận và báo cáo |
+| `IPROP_CAN` | Part Number, Comments, Description, Subject, Project | Các iProperty bắt buộc với mọi file có bản vẽ (`{PropertySet, tên}`) |
 | `DUOI_CUM` | `".00"` | Part Number của file `.iam` kết thúc bằng đuôi này là cụm có bảng kê + bản vẽ lắp |
-| `CHI_TIET_TRUOC_CUM_CON` | `True` | `True`: BK → BL → chi tiết của cụm, rồi mới đến cụm con. `False`: cụm con xen kẽ chi tiết theo thứ tự sắp xếp |
+| `CHI_TIET_TRUOC_CUM_CON` | `False` | `False`: theo thứ tự bảng kê: BK → BL của cụm → các đơn vị lắp (mỗi cái kèm toàn bộ bản vẽ của nó, kể cả mạch điện tử) → các chi tiết. `True`: chi tiết của cụm trước, cụm con sau (bản 1.0–1.2) |
 | `SAP_XEP_THEO_PN` | `True` | `True`: trong mỗi cụm xếp theo Part Number. `False`: theo số vị trí trong BOM |
-| `MACH_TU_KHOA` | `{"mach", "pcb"}` | Cụm có *Comments* hoặc *Description* bắt đầu bằng một chữ này (không dấu, không phân biệt hoa thường) là **mạch điện tử**: chỉ bản vẽ lắp, không bảng kê, không xuất bản vẽ chi tiết linh kiện bên trong |
+| `MACH_TU_KHOA` | `{"mach", "pcb"}` | File (`.iam` hoặc `.ipt`, PN đuôi `DUOI_CUM`) có *Comments* hoặc *Description* bắt đầu bằng một chữ này (không dấu, không phân biệt hoa thường) là **mạch điện tử**: bộ bản vẽ mạch, không xuất bản vẽ chi tiết linh kiện bên trong |
 | `MACH_HINH_CAT` | `False` | Bản vẽ lắp mạch điện tử: `False` = hình chiếu cạnh thường (không cắt) |
+
+## Mạch điện tử
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `MACH_TAO_BO` | `True` | Bộ bản vẽ BK, BL, KM, BS, tấm mạch. `False`: chỉ bản vẽ lắp (như bản 1.1) |
+| `HOI_NGUON_MACH` | `True` | Hộp thoại xác nhận file BOM / ảnh sơ đồ của các mạch |
+| `MACH_DUOI_TAM` | `".01"` | PN tấm mạch = PN mạch đổi đuôi `DUOI_CUM` thành đuôi này |
+| `MACH_TEN_TAM` | `"Tấm bảng mạch"` | Tên tấm mạch trong bảng kê |
+| `MACH_VAT_LIEU` / `MACH_VAT_LIEU_KT` | `"Chế tạo từ FR4/DIN 7735 HGW 2372.1/BS 3953 EP-4"` | Vật liệu tấm mạch: dòng trong bảng kê / ô vật liệu khung tên (`<Br/>` = xuống dòng) |
+| `MACH_TL_KM`, `MACH_TL_BS` | `"Bảng thống kê linh kiện"`, `"Sơ đồ nguyên lý"` | Tên tài liệu trong nhóm TÀI LIỆU của bảng kê mạch |
+| `MACH_TIEU_DE_KM`, `_BS`, `_TM` | `"BẢNG THỐNG KÊ<Br/>LINH KIỆN"`, `"SƠ ĐỒ NGUYÊN LÝ"`, `"TẤM BẢNG MẠCH"` | Ô tên tài liệu của khung tên |
+| `MACH_KT_KM`, `MACH_KT_BS`, `MACH_KT_TM` | `"KTM BK"`, `"KTM BL"`, `"KTM"` | Khung tên gốc để tạo khung tên KM, BS, tấm mạch (tờ sau: tên gốc + `KHUNG_TEN_TO_SAU`) |
+| `KHUNG_TEN_TO_SAU` | `" 2"` | Hậu tố khung tên rút gọn **trong template** của tờ thứ 2 trở đi (`KTM BK 2`…) |
+| `TEN_KT_KM`, `TEN_KT_BS` | `"KTM Mạch KM - Thống kê linh kiện"`, `"KTM Mạch BS - Sơ đồ nguyên lý"` | Tên khung tên rule tạo cho tờ KM, BS (dùng chung mọi mạch) |
+| `TEN_KT_TM` | `"KTM Mạch TM - Tấm mạch "` | Tên khung tên tấm mạch, nối mã mạch (`… Tấm mạch TBTT.01`); mỗi mạch một khung tên vì ô PN `.01` ghi tĩnh |
+| `TEN_KT_TO_SAU` | `" (tờ sau)"` | Hậu tố tên khung tên rút gọn rule tạo cho tờ thứ 2 trở đi |
+| `TEN_KH_ANH` | `"Ảnh sơ đồ BS - "` | Tên ký hiệu (Sketched Symbol) chứa ảnh sơ đồ: `Ảnh sơ đồ BS - TBTT.01 tờ 1` |
+| `MACH_CO_PN` | `"0.3"` | cm, cỡ chữ ô `<PN> KM`, `<PN> BS` của khung tên |
+| `MACH_NHAN_TM` | `{"ĐƯỜNG MẠCH MẶT TRÊN", "ĐƯỜNG MẠCH MẶT DƯỚI", "VỊ TRÍ LỖ KHOAN"}` | Nhãn hình chiếu của 3 tờ tấm mạch |
+| `MACH_YCKT_BL`, `MACH_YCKT_TM`, `MACH_YCKT_LO` | *(theo bộ CAD)* | Yêu cầu kỹ thuật: bản vẽ lắp mạch, tờ tấm mạch 1–2, tờ lỗ khoan (`vbLf` = xuống dòng) |
+| `MACH_DAY_TAM_MAX` | `6` | mm, chiều dày tối đa để nhận một linh kiện / body là tấm mạch |
+| `MACH_CHO_KICH_THUOC` | `12` | mm, chừa quanh hình tấm mạch cho kích thước bao và nhãn |
+| `MACH_NHAN_CACH`, `MACH_KT_CACH` | `8`, `10` | mm, nhãn cách mép trên hình; đường kích thước bao cách mép hình |
+| `MACH_KICH_THUOC_BAO` | `True` | Ghi kích thước bao tấm mạch (tấm tròn: đường kính) |
+| `MACH_DAU_TAM_LO` | `2.5` | mm, tờ lỗ khoan: lỗ đường kính từ mức này có dấu tâm |
+| `MACH_ANH_LIEN_KET` | `False` | `False`: nhúng ảnh sơ đồ vào bản vẽ. `True`: liên kết file ảnh |
+| `MACH_ANH_LAYOUT` | `0.01` | Tỷ lệ điểm ảnh xanh lá + tím + ô liu từ mức này coi là ảnh layout PCB (bỏ khỏi BS) |
+| `MACH_CAP_CHA` | `2` | Tìm thư mục nguồn của mạch cả ở thư mục cha của `.iam` tổng (số cấp) |
+| `BK_LE_CHU` | `1.5` | mm, chữ canh trái cách mép ô (bảng kê, KM của mạch) |
 
 ## Cập nhật bản vẽ đã xuất
 

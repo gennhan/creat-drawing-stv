@@ -2,21 +2,20 @@
 
 Thư mục này chứa các **file `.idw` mẫu** dùng cho rule [`Creat_Drawing_STV`](../Creat_Drawing_STV.iLogicVb). Các mẫu sẽ được bổ sung dần.
 
-## Cách dùng
+## Cách dùng (từ bản 1.2: một template chuẩn)
 
-1. Chọn một file mẫu trong thư mục này.
-2. Chép vào **cùng thư mục với file `.iam` tổng** của dự án. Có thể đổi tên tùy ý, ví dụ `BV-<tên dự án>.idw`.
-3. Sửa khung tên theo dự án (tên người thiết kế, kiểm tra, đơn vị…).
-4. Chạy rule. Rule làm việc trên bản sao, **không sửa** file mẫu.
+1. Rule dùng template chuẩn ở biến `TEMPLATE_CHUAN` (mặc định `Template\STV-Inventor 2021.idw`, bản chép của `TTCN-Inventor 2021.idw`). Muốn dùng mẫu khác thì sửa biến này.
+2. **Không cần sửa khung tên theo dự án**: tên người, ngày, đơn vị, dấu nhập ở hộp thoại khi chạy rule. Rule đổi các ô đó của mọi khung tên thành trường iProperty Custom của bản vẽ (`STV Thiết kế`, `STV Ngày`, `STV Đơn vị 1`, `STV Dấu 1`…). Chữ đang ghi trong template chỉ là giá trị gợi ý lần đầu.
+3. Chạy rule. Rule làm việc trên bản sao, **không sửa** file mẫu.
 
 > [!TIP]
-> Mỗi thư mục dự án chỉ nên có **một** file `.idw` cạnh file `.iam` tổng. Nếu có nhiều file, rule sẽ hỏi chọn template.
+> Để `TEMPLATE_CHUAN = ""` thì rule trở lại cách cũ: dùng file `.idw` cạnh file `.iam` tổng (nhiều file thì hỏi chọn).
 
 ## Danh sách mẫu
 
 | File | Mô tả | Bảng kê | Bản vẽ lắp | Bản vẽ chi tiết | Ghi chú |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| *(chưa có)* | | | | | |
+| `STV-Inventor 2021.idw` | Template chuẩn (`TEMPLATE_CHUAN`), chép từ `TTCN-Inventor 2021.idw` | `KTM BK` | `KTM BL` | `KTM` | Có sheet sơ đồ nguyên lý, Danh kê |
 
 <!-- Khi thêm mẫu mới, bổ sung một dòng vào bảng trên. -->
 
@@ -44,7 +43,9 @@ Thư mục này chứa các **file `.idw` mẫu** dùng cho rule [`Creat_Drawing
 ### 3. Khung tên
 
 - Các ô **vật liệu, khối lượng, tỷ lệ, ký hiệu, tên** nên lấy từ thuộc tính mô hình (*Property*) để tự cập nhật.
-- Chữ **`Tờ:`** và **`Số tờ:`** là chữ tĩnh trong khung tên: rule tự thêm ô nhập ngay sau và điền số tờ (chỉ trong bản vẽ xuất ra).
+- Chữ **`Tờ:`** và **`Số tờ:`** là chữ tĩnh trong khung tên: rule ghi số tờ bằng chữ ngay sau (không dùng ô nhập Prompt, nên Inventor không hỏi số tờ). **Không** thêm ô Prompt vào khung tên.
+- Để hộp thoại khung tên nhận ra ô: nhãn chức danh (*C.N.N.V, Tổ trưởng, Thiết kế, Kiểm tra, K.T.T.C, Vẽ*) có ô tên (và ô ngày dạng `4/2025`) cùng hàng bên phải; ô đơn vị nằm dưới hàng *Tờ:*; ô dấu là các ô ngay dưới nhãn *Dấu*.
+- Mạch điện tử dùng các khung tên `KTM BK`, `KTM BL`, `KTM` và bản rút gọn `KTM BK 2`, `KTM BL 2`, `KTM 2` để tự tạo khung tên KM, BS, tấm mạch. Khung tên `KTM BK` phải vẽ sẵn lưới bảng (đường dọc các cột từ hàng tiêu đề, đường ngang mỗi dòng).
 - Nếu khung tên có ô nhập (*Prompted Entry*) tên *Ký hiệu* hoặc *Tên*, rule điền ký hiệu `<PN> BK` và tên cụm cho tờ bảng kê.
 
 ### 4. Style Parts List (bảng kê)

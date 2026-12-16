@@ -2,6 +2,33 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 
+## 1.2 — 2026-12-16
+
+### Thêm
+
+- **Hộp thoại khung tên** khi chạy rule: tên người theo 6 chức danh (*C.N.N.V, Tổ trưởng, Thiết kế, Kiểm tra, K.T.T.C, Vẽ*), ngày, đơn vị (2 dòng), 3 ô *Dấu* (A, T, B, I). Giá trị ghi vào iProperty Custom của bản vẽ (`STV Thiết kế`, `STV Đơn vị 1`, `STV Dấu 1`…); các ô đó của **mọi khung tên** đổi thành trường iProperty, nên sửa iProperty là mọi tờ đổi theo. Nhớ lần nhập trước trong iProperty Custom của file `.iam` tổng (và một file nhớ trên máy cho dự án mới). Khung tên rút gọn của tờ sau (`… 2`) dùng tên viết tắt tự động (`V.T. Trung`).
+- **Một template chuẩn** cho mọi dự án (`TEMPLATE_CHUAN`, mặc định `Template\STV-Inventor 2021.idw`): template không còn phải ghi tên người. Để trống thì vẫn dùng file `.idw` cạnh `.iam` như bản 1.1.
+- **Bộ bản vẽ mạch điện tử** như mẫu CAD (MEVM-1): *BK* (TÀI LIỆU: BL, KM, BS; CHI TIẾT: tấm mạch vị trí 1) → *BL* (yêu cầu kỹ thuật hàn, chú dẫn 1) → *KM* bảng thống kê linh kiện → *BS* sơ đồ nguyên lý → tấm mạch PN `.01` 3 tờ (*đường mạch mặt trên*, *mặt dưới*, *vị trí lỗ khoan*; kích thước bao, yêu cầu kỹ thuật, khung tên rút gọn ở tờ 2, 3).
+  - *KM* đọc thẳng file BOM Altium (`.xlsx` / `.csv`, không cần Excel): gộp ký hiệu liền nhau (`C3–C11`), tên tiếng Việt theo loại linh kiện + giá trị + vỏ (`Tụ điện 100nF 0805`), số lượng; tự sang tờ mới khi đầy. Linh kiện phải đoán tên được liệt kê trong báo cáo.
+  - *BS*: mỗi ảnh sơ đồ một tờ A3 (ảnh dọc → A3 đứng), ảnh to nhất vừa phần trên khung tên. Tự tìm ảnh trong thư mục tên có *sch* và **bỏ ảnh layout PCB** (nhận theo màu).
+  - Tự tìm nguồn: thư mục có tên chứa mã mạch (ví dụ `PCB\Project Outputs for 1. Mạch TBTT.01`) trong thư mục dự án và 2 cấp cha, rồi quanh file mô hình. Hộp thoại cho sửa lại file BOM / ảnh; nhớ trong `.iam` tổng.
+  - Khung tên KM, BS, tấm mạch được **tạo tự động** từ khung tên có sẵn (`KTM BK`, `KTM BL`, `KTM` và bản `… 2`): ô tên tài liệu, ô Part Number (`<PN> KM`, `<PN>.01`), ô vật liệu FR4 — không cần thêm sheet mẫu vào template.
+  - Khung tên và ký hiệu ảnh rule tạo ra đặt tên theo chức năng: `KTM Mạch KM - Thống kê linh kiện`, `KTM Mạch BS - Sơ đồ nguyên lý`, `KTM Mạch TM - Tấm mạch <mã mạch>`, bản `… (tờ sau)`; `Ảnh sơ đồ BS - <mã mạch> tờ k`.
+  - Mạch là file `.ipt` (ví dụ TBTS) cũng được nhận.
+- **Kiểm tra trước khi xuất**: file lắp tổng phải có Part Number đầy đủ (đuôi `.00`), thiếu thì rule dừng; mọi file sẽ có bản vẽ phải có Comments, Description, Subject, Project (chi tiết thêm Material, không để *Generic*), thiếu thì liệt kê trong hộp xác nhận và báo cáo (`KIEM_TRA_IPROP`, `IPROP_CAN`). README có thêm mục *Quy trình làm việc* và *Yêu cầu bắt buộc trước khi chạy rule*.
+- **Bộ thư mục dự án mẫu** `Mau_du_an/`: phân cấp cụm / chi tiết / `PCB\Mach <mã>\{Mo hinh 3D, BOM, So do nguyen ly (sch)}`, README từng cấp ghi file cần có, iProperties, quy ước tên; kèm file BOM mẫu.
+- **Cập nhật** bản vẽ đã xuất bằng bản 1.1 (mạch chỉ có bản vẽ lắp): tự bổ sung BK, KM, BS, tấm mạch và chèn đúng chỗ quanh bản vẽ lắp cũ.
+
+### Thay đổi
+
+- **Bỏ ô nhập Tờ / Số tờ** (Prompt) mà bản 1.0–1.1 thêm vào khung tên — nguyên nhân Inventor hiện hộp thoại nhập số tờ. Số tờ nay là chữ ghi ngay sau nhãn *Tờ:*, *Số tờ:* (sketch `STV So to` của từng tờ, dạng `01`). Khi cập nhật bản vẽ cũ, rule gỡ các ô Prompt đó và ghi lại số tờ bằng chữ.
+
+- **Thứ tự tờ theo bảng kê**: sau BK, BL của cụm là các đơn vị lắp (mỗi đơn vị lắp / mạch kèm toàn bộ bản vẽ của nó), rồi mới đến các chi tiết — trước đây chi tiết của cụm đứng trước cụm con (`CHI_TIET_TRUOC_CUM_CON`, nay mặc định `False`; chế độ xen kẽ cũ bỏ). Chạy cập nhật trên bản vẽ cũ để xếp lại.
+
+### Sửa
+
+- Chọn đường để gắn Balloon (cập nhật bản vẽ lắp) luôn lấy đường đầu tiên vì `DrawingCurve` không có `RangeBox`; nay lấy đúng đường dài nhất.
+
 ## 1.1 — 2026-12-15
 
 ### Thêm

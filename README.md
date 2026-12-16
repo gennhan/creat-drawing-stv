@@ -8,7 +8,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Version-v1.0-2EA043?style=for-the-badge" alt="Version v1.0" />
+  <img src="https://img.shields.io/badge/Version-v1.2-2EA043?style=for-the-badge" alt="Version v1.2" />
   <img src="https://img.shields.io/badge/Autodesk_Inventor-2021%2B-EE7600?style=for-the-badge&logo=autodesk&logoColor=white" alt="Autodesk Inventor 2021+" />
   <img src="https://img.shields.io/badge/iLogic-VB.NET-8957E5?style=for-the-badge" alt="iLogic VB.NET" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" /></a>
@@ -22,8 +22,9 @@
 </p>
 
 <p>
-  <a href="#-quy-trình-tổng-thể">Quy trình</a> •
-  <a href="#-bắt-đầu-nhanh">Bắt đầu nhanh</a> •
+  <a href="#-quy-trình-tổng-thể">Tổng quan</a> •
+  <a href="#-quy-trình-làm-việc">Quy trình làm việc</a> •
+  <a href="#-yêu-cầu-bắt-buộc-trước-khi-chạy-rule">Yêu cầu</a> •
   <a href="#-chuẩn-bị-mô-hình">Chuẩn bị mô hình</a> •
   <a href="#-tập-bản-vẽ-đầu-ra">Kết quả</a> •
   <a href="#-bước-2--hoàn-thiện-bằng-inventor-automation-skill">Bước 2: Skill</a> •
@@ -41,6 +42,7 @@
 - **Bảng kê (BK)** cho mỗi cụm, chia nhóm *TÀI LIỆU – ĐƠN VỊ LẮP – CHI TIẾT – SẢN PHẨM MUA*.
 - **Bản vẽ lắp (BL)** cho mỗi cụm, khổ A3 ngang.
 - **Bản vẽ chi tiết (BVCT)** cho mỗi chi tiết cần gia công, khổ A4 đứng (tự đổi A3 ngang khi cần).
+- **Bộ bản vẽ mạch điện tử** cho mỗi mạch: BK, BL, bảng thống kê linh kiện (KM, từ BOM Altium), sơ đồ nguyên lý (BS), tấm mạch 3 tờ — xem [Mạch điện tử](#-mạch-điện-tử).
 
 Mỗi bản vẽ có sẵn **3 hình chiếu** (đứng, bằng, cạnh là **hình cắt A-A**), **tỷ lệ chuẩn** và **khung tên đã điền**. Kỹ sư chỉ còn việc ghi kích thước, dung sai, độ nhám. Phần này có thể giao tiếp cho AI agent dùng [**Inventor Automation Skill**](https://github.com/gennhan/inventor-automation-skill) (xem [Bước 2](#-bước-2--hoàn-thiện-bằng-inventor-automation-skill)).
 
@@ -53,7 +55,7 @@ Mỗi bản vẽ có sẵn **3 hình chiếu** (đứng, bằng, cạnh là **h�
 
 ```mermaid
 flowchart LR
-    A["🧩 Mô hình 3D<br/>.iam + .ipt<br/>iProperties đầy đủ"] --> B["📄 Template .idw<br/>đặt cạnh file .iam"]
+    A["🧩 Mô hình 3D<br/>.iam + .ipt<br/>iProperties đầy đủ"] --> B["📄 Template .idw chuẩn<br/>+ hộp thoại khung tên"]
     B --> C["🔧 BƯỚC 1<br/>Rule iLogic<br/>Creat_Drawing_STV"]
     C --> D["📚 Tập bản vẽ dựng sẵn<br/>thư mục 2D: PN tổng.idw<br/>BK · BL · BVCT"]
     D --> E["🤖 BƯỚC 2<br/>AI agent +<br/>inventor-automation-skill"]
@@ -86,36 +88,71 @@ flowchart LR
 | **Tỷ lệ** | Chỉ dùng tỷ lệ chuẩn TCVN 7286:2003 (10:1, 5:1, 2:1, 1:1, 1:2, 1:5, 1:10…), chọn tỷ lệ lớn nhất còn đặt vừa |
 | **Khổ giấy** | Bản vẽ lắp: **A3 ngang**. Bản vẽ chi tiết: A4 đứng, tự chuyển A3 ngang nếu phải thu nhỏ hơn 1:2 |
 | **Bố trí** | Tránh khung tên và ghi chú; tận dụng khoảng trống cạnh khung tên trên khổ A3 |
-| **Khung tên** | Tự thêm và điền ô *Tờ / Số tờ*; vật liệu, khối lượng, tỷ lệ lấy từ mô hình |
+| **Khung tên** | Hộp thoại nhập tên người, ngày, đơn vị, dấu (A, T, B, I) → iProperty của bản vẽ, mọi khung tên đổi theo; **1 template chuẩn** cho mọi dự án; số tờ ghi bằng chữ (không ô nhập, Inventor không hỏi số tờ); vật liệu, khối lượng, tỷ lệ lấy từ mô hình |
 | **Xuất file** | Lưu `<PN tổng>.idw` vào thư mục `2D` cạnh file `.iam`; hỏi ghi đè hoặc lưu bản mới; tùy chọn xuất DWG |
-| **Mạch điện tử** | Cụm có Tên gọi bắt đầu bằng *Mạch* / *PCB*: chỉ bản vẽ lắp, không bảng kê, không bản vẽ linh kiện |
+| **Mạch điện tử** | Tên gọi bắt đầu bằng *Mạch* / *PCB*: bộ BK · BL · KM · BS · tấm mạch (3 tờ) như mẫu CAD; KM đọc BOM Altium, BS chèn ảnh sơ đồ; không xuất bản vẽ linh kiện |
 | **Cập nhật** | Chạy rule khi đang mở file `.idw`: giữ nguyên tờ đã ghi kích thước, làm lại bảng kê (Balloon đổi số theo), thêm Balloon và tờ mới đúng vị trí — xem [Cập nhật bản vẽ](#-cập-nhật-bản-vẽ-đã-xuất) |
 
 ---
 
-## 🚀 Bắt đầu nhanh
+## 🚀 Quy trình làm việc
 
-1. **Tải rule** [`Creat_Drawing_STV.iLogicVb`](Creat_Drawing_STV.iLogicVb) về máy.
-2. **Chuẩn bị template:** chép một file `.idw` mẫu (xem [`Template/`](Template/README.md)) vào **cùng thư mục với file `.iam` tổng**.
-3. **Chuẩn bị mô hình:** điền iProperties (*Part Number*, *Comments*, *Subject*…) theo [quy ước bên dưới](#-chuẩn-bị-mô-hình).
-4. **Mở file `.iam` tổng** trong Inventor → tab **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb` → chuột phải vào rule → **Run Rule**.
-5. **Xác nhận** hộp thoại (số cụm, số chi tiết, nơi lưu) → chờ hộp tiến trình *Creat Drawing STV v1.1 by GenNhan* chạy xong → đọc **báo cáo** cuối.
+| Bước | Việc làm | Ai / công cụ | Kết quả |
+| :---: | :--- | :--- | :--- |
+| **0** | Cài rule (một lần): **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb`. Kiểm tra `TEMPLATE_CHUAN` trỏ đúng template chuẩn ([`Template/STV-Inventor 2021.idw`](Template/README.md)) | Kỹ sư | Rule có trong iLogic Browser |
+| **1** | Tổ chức thư mục dự án theo [`Mau_du_an/`](Mau_du_an/README.md): `.iam` tổng ở gốc, cụm trong `Cum\`, mạch điện tử trong `PCB\Mach <mã>\` (BOM, ảnh sơ đồ, mô hình). Thư mục dự án nằm trong workspace của Project (`.ipj`) | Kỹ sư | Không có file *missing* |
+| **2** | **Đánh Part Number đầy đủ** cho file lắp tổng và mọi cụm, chi tiết, mạch — xem [Yêu cầu bắt buộc](#-yêu-cầu-bắt-buộc-trước-khi-chạy-rule) | Kỹ sư | BOM đúng phân cấp |
+| **3** | **Điền iProperties**: Comments, Description, Subject, Project (mọi file có bản vẽ), Material (chi tiết `.ipt`) | Kỹ sư | Khung tên, bảng kê đầy đủ |
+| **4** | Mở **file `.iam` tổng** → chuột phải `Creat_Drawing_STV` → **Run Rule** | Rule | Kiểm tra PN tổng, iProperties |
+| **5** | Hộp **xác nhận**: số cụm, chi tiết, mạch, nơi lưu và **cảnh báo file thiếu iProperties** — thiếu thì bấm **No**, điền đủ rồi chạy lại | Kỹ sư | |
+| **6** | Hộp **khung tên**: tên người, ngày, đơn vị, dấu (lần sau tự điền lại) → hộp **mạch điện tử**: xác nhận file BOM, ảnh sơ đồ | Kỹ sư | |
+| **7** | Rule tạo tập bản vẽ, đọc **báo cáo** cuối (lỗi, linh kiện cần xem tên, Balloon cần đặt tay) | Rule | `2D\<PN tổng>.idw` |
+| **8** | Ghi kích thước, dung sai, nhám, YCKT — [Bước 2](#-bước-2--hoàn-thiện-bằng-inventor-automation-skill) | Kỹ sư / AI agent | Bản vẽ hoàn chỉnh |
+| **9** | Mô hình thay đổi: mở `.idw` → **Run Rule** (chế độ cập nhật) → kiểm tra → **Save** | Rule | Giữ kích thước đã ghi |
 
-Kết quả nằm ở `<thư mục .iam>\2D\<PN tổng>.idw`. Hướng dẫn chi tiết từng bước: [**docs/HUONG_DAN_SU_DUNG.md**](docs/HUONG_DAN_SU_DUNG.md).
+Hướng dẫn chi tiết từng bước: [**docs/HUONG_DAN_SU_DUNG.md**](docs/HUONG_DAN_SU_DUNG.md).
+
+---
+
+## ✅ Yêu cầu bắt buộc trước khi chạy rule
+
+> [!IMPORTANT]
+> **File lắp tổng phải có Part Number đầy đủ** (đuôi `.00`, ví dụ `25.TB-MP-HLCTĐK.00.00.00.00`) trước khi chạy rule. Thiếu hoặc sai đuôi, rule **dừng ngay** và báo cần điền. Part Number tổng là ký hiệu của bảng kê, bản vẽ lắp tổng và tên file xuất `2D\<PN tổng>.idw`.
+
+Mọi file sẽ có bản vẽ (file lắp tổng, cụm, chi tiết, mạch) phải điền **đầy đủ** các iProperty sau. Rule kiểm tra trước khi xuất: file nào thiếu được liệt kê trong hộp xác nhận (và báo cáo cuối) — ô tương ứng trên bản vẽ sẽ để trống nếu vẫn chạy tiếp.
+
+| iProperty | Thẻ (*iProperties*) | Lắp tổng / cụm `.iam` | Chi tiết `.ipt` | Mạch | Hiện ở đâu trên bản vẽ |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **Part Number** | Project | ✅ đuôi `.00` | ✅ | ✅ đuôi `.00` | Ký hiệu (khung tên, cột Ký hiệu bảng kê), tên tờ; quyết định loại bản vẽ |
+| **Comments** | Summary | ✅ | ✅ | ✅ bắt đầu *Mạch* | Tên gọi (cột Tên gọi bảng kê), tên tờ; nhận diện mạch |
+| **Description** | Project | ✅ | ✅ | ✅ | Tên gọi dự phòng khi Comments trống; ô mô tả của khung tên (tùy template) |
+| **Subject** | Summary | ✅ | ✅ | ✅ | **Ô tên lớn của khung tên**; dòng *TÀI LIỆU* của bảng kê |
+| **Project** | Project | ✅ | ✅ | ✅ | **Ô trên cùng của khung tên** (tên cụm cha / sản phẩm) |
+| **Material** | Physical | — | ✅ (không để *Generic*) | — | Ô vật liệu khung tên bản vẽ chi tiết |
+
+Ví dụ cho một cụm:
+
+| iProperty | Giá trị |
+| :--- | :--- |
+| Part Number | `25.TB-MP-HLCTĐK.01.02.00.00` |
+| Comments | `Hộp điều khiển trung gian` |
+| Description | `Hộp điều khiển trung gian` |
+| Subject | `HỘP ĐIỀU KHIỂN TRUNG GIAN` |
+| Project | `ĂNG TEN TRUYỀN NHẬN DỮ LIỆU` *(cụm cha)* |
+
+> [!TIP]
+> Điền nhanh cho nhiều file: mở cụm → **Manage** → **Bill of Materials** → tab *Structured* → sửa thẳng các cột *Part Number*, *Description*… (thêm cột Comments, Subject, Project bằng *Choose Columns*), hoặc dùng *Design Assistant*.
+
+Kiểm tra thêm:
+
+- [ ] Project (`.ipj`) có workspace chứa thư mục dự án; mở `.iam` tổng không có file *missing*.
+- [ ] Chi tiết mua: BOM Structure = **Purchased** hoặc để trống Part Number (không cần các iProperty khác).
+- [ ] Mỗi mạch có thư mục `PCB\Mach <mã>\` (BOM, ảnh sơ đồ) — xem [Mạch điện tử](#-mạch-điện-tử).
+- [ ] `TEMPLATE_CHUAN` trỏ tới file template có thật.
 
 ---
 
 ## 🧩 Chuẩn bị mô hình
-
-### iProperties cần điền
-
-| iProperty (Inventor) | Dùng cho | Bắt buộc |
-| :--- | :--- | :---: |
-| **Part Number** | Ký hiệu bản vẽ, phân loại cụm/chi tiết, tên file xuất, tên tờ | ✅ |
-| **Comments** (Summary) | Tên gọi trên bảng kê, khung tên, tên tờ (trống thì lấy *Description*) | ✅ |
-| **Subject** (Summary) | Tên tài liệu ở dòng *TÀI LIỆU* của bảng kê (trống thì lấy tên gọi) | Nên có |
-| **Description**, **Project** | Tùy template (ví dụ: ô tên sản phẩm trên khung tên) | Tùy |
-| **Material**, khối lượng | Ô vật liệu, khối lượng của khung tên (template lấy trực tiếp từ mô hình) | Nên có |
 
 ### Quy ước Part Number và phân loại
 
@@ -154,7 +191,27 @@ Ví dụ:
 > Một file `.iam` **không** có đuôi `.00` (ví dụ cụm hàn) được coi là **chi tiết** và có bản vẽ chi tiết riêng.
 
 > [!NOTE]
-> **Mạch điện tử**: cụm `.iam` có đuôi `.00` mà *Comments* hoặc *Description* bắt đầu bằng **Mạch** / **PCB** (ví dụ `Mạch TBTT.01`) chỉ có **bản vẽ lắp**: không tờ bảng kê, không xuất bản vẽ chi tiết các linh kiện bên trong (Board, R1, C3…). Trong bảng kê của cụm cha, mạch vẫn nằm ở nhóm *ĐƠN VỊ LẮP*. Đổi chữ nhận diện ở `MACH_TU_KHOA`.
+> **Mạch điện tử**: file `.iam` (hoặc `.ipt`) có đuôi `.00` mà *Comments* hoặc *Description* bắt đầu bằng **Mạch** / **PCB** (ví dụ `Mạch TBTT.01`) có **bộ bản vẽ mạch** (xem [Mạch điện tử](#-mạch-điện-tử)), không xuất bản vẽ chi tiết các linh kiện bên trong (Board, R1, C3…). Trong bảng kê của cụm cha, mạch nằm ở nhóm *ĐƠN VỊ LẮP*. Đổi chữ nhận diện ở `MACH_TU_KHOA`.
+
+---
+
+## ⚡ Mạch điện tử
+
+Mỗi mạch (ví dụ `Mạch TBTT.01`, PN `….01.02.01.00`) có bộ bản vẽ giống bộ làm tay trên AutoCAD theo mẫu MEVM-1:
+
+| Tờ | Khổ | Nội dung | Nguồn |
+| :--- | :---: | :--- | :--- |
+| **BK** | A4 | *TÀI LIỆU*: BL, KM, BS (khổ thật) · *CHI TIẾT*: vật liệu FR4, tấm mạch `….01` vị trí 1 | Ghi chữ vào lưới của khung tên `KTM BK` |
+| **BL** | A3 | 3 hình chiếu, yêu cầu kỹ thuật hàn, chú dẫn **1** chỉ tấm mạch | Mô hình mạch |
+| **KM** | A4 | *Bảng thống kê linh kiện*: ký hiệu gộp (`C3–C11, C14–C20`), tên tiếng Việt (`Tụ điện 10uF 1210`, `Vi mạch STM32F407VET6`), số lượng; dài thì sang tờ sau | File BOM Altium `.xlsx` / `.csv` |
+| **BS** | A3 | *Sơ đồ nguyên lý*: mỗi ảnh một tờ, ảnh dọc → A3 đứng | Ảnh sơ đồ (`.jpg`, `.png`) |
+| **Tấm mạch** 1/3 · 2/3 · 3/3 | A3 | *Đường mạch mặt trên* · *mặt dưới* · *vị trí lỗ khoan* (ẩn linh kiện, dấu tâm lỗ lớn); kích thước bao; yêu cầu kỹ thuật; tỷ lệ chuẩn chung cho 3 tờ | Mô hình mạch (tấm mạch = vật mỏng lớn nhất, tên `Board…` được ưu tiên) |
+
+- **Cách tổ chức thư mục nguồn** (BOM, ảnh sơ đồ, mô hình): [docs/HUONG_DAN_SU_DUNG.md – 3.4](docs/HUONG_DAN_SU_DUNG.md#34-nguồn-cho-bản-vẽ-mạch-điện-tử).
+- **Nguồn BOM / ảnh** được tự tìm: thư mục có tên chứa mã mạch (ví dụ `PCB\Project Outputs for 1. Mạch TBTT.01\BOM\…xlsx` và `…\Ảnh schemtic\*.jpg`) trong thư mục dự án, rồi quanh file mô hình (`…\ExportSTEP\<mạch>.step`). Ảnh layout PCB trong cùng thư mục bị loại theo màu. Hộp thoại cho sửa lại trước khi tạo; lựa chọn được nhớ trong `.iam` tổng.
+- **Khung tên** KM, BS, tấm mạch được tạo tự động từ khung tên có sẵn của template (`KTM Mạch KM - Thống kê linh kiện`, `KTM Mạch BS - Sơ đồ nguyên lý`, `KTM Mạch TM - Tấm mạch TBTT.01` — mỗi mạch một khung tên tấm mạch — và bản `… (tờ sau)` cho tờ thứ 2 trở đi; ảnh sơ đồ nằm trong ký hiệu `Ảnh sơ đồ BS - TBTT.01 tờ 1`…): ô tên tài liệu (*BẢNG THỐNG KÊ LINH KIỆN*, *SƠ ĐỒ NGUYÊN LÝ*, *TẤM BẢNG MẠCH*), ô PN (`<PN> KM`, `<PN> BS`, `<PN>.01`), ô vật liệu FR4. Không cần thêm sheet mẫu.
+- Không có BOM: tờ KM để trống (ghi tay). Không có ảnh: không tạo tờ BS. Báo cáo liệt kê linh kiện phải đoán tên (ví dụ tụ hóa) để kiểm tra lại.
+- `MACH_TAO_BO = False` trở về cách của bản 1.1 (chỉ bản vẽ lắp).
 
 ---
 
@@ -168,6 +225,8 @@ Khi mô hình thay đổi (thêm / bớt chi tiết, đổi Part Number, đổi 
 | Tờ bảng kê | Làm lại theo BOM mới (chia nhóm, đánh lại vị trí); giữ giá trị gõ tay ở cột *Chú thích*, *Miền* |
 | Balloon trên bản vẽ lắp | **Tự đổi số** theo bảng kê mới; tờ đã có Balloon được thêm Balloon cho linh kiện mới (kiểm tra vị trí) |
 | Cụm / chi tiết mới | Tạo tờ như khi xuất mới, **chèn đúng vị trí** theo BOM |
+| Mạch chỉ có bản vẽ lắp (xuất bằng bản 1.1) | Thêm BK trước, KM, BS, tấm mạch sau bản vẽ lắp cũ |
+| Ô nhập *Tờ / Số tờ* (bản 1.0–1.1) | Gỡ khỏi khung tên; số tờ ghi lại bằng chữ |
 | Tờ không còn trong mô hình | Giữ nguyên, dời xuống cuối, liệt kê trong báo cáo để xóa tay |
 
 Tờ được ghép với mô hình theo **file** mà hình chiếu / Parts List tham chiếu, nên đổi Part Number hay tên tờ không làm mất liên kết. Bản vẽ phải nằm trong workspace của Project đang dùng (không có file mô hình *missing*), nếu không rule dừng và không sửa gì. Trước khi sửa, rule lưu bản sao vào thư mục `Sao luu` cạnh file `.idw`; sau khi chạy, bản vẽ **chưa được lưu**: kiểm tra rồi bấm *Save*.
@@ -179,7 +238,7 @@ Tờ được ghép với mô hình theo **file** mà hình chiếu / Parts List
 
 ## 📄 Template bản vẽ
 
-Rule tìm file `.idw` nằm **cùng thư mục với file `.iam` tổng** (mỗi dự án một template vì khung tên ghi tên người khác nhau). Có nhiều file `.idw` thì rule hỏi chọn.
+Mọi dự án dùng **một template chuẩn** (`TEMPLATE_CHUAN`). Tên người, ngày, đơn vị, dấu **không ghi trong template** mà nhập ở hộp thoại khi chạy rule: rule đổi các ô đó của mọi khung tên thành trường iProperty Custom của bản vẽ (`STV Thiết kế`, `STV Đơn vị 1`, `STV Dấu 1`…), nên sau này sửa ở *iProperties > Custom* là mọi tờ đổi theo. Giá trị nhập được nhớ trong file `.iam` tổng. Để `TEMPLATE_CHUAN = ""` thì rule dùng file `.idw` cạnh `.iam` tổng như bản 1.1.
 
 | Sheet mẫu | Khổ | Khung tên | Dùng cho |
 | :--- | :---: | :---: | :--- |
@@ -203,22 +262,18 @@ Yêu cầu đầy đủ và quy ước đặt tên file mẫu: [**Template/READM
 flowchart TD
     T["📕 Tờ bìa (nếu template có)"] --> BK0["BK tổng · 06…00.00.00 BK"]
     BK0 --> BL0["BL tổng · 06…00.00.00 BL"]
-    BL0 --> CT0["BVCT của cụm tổng<br/>06…00.00.01 → 06…00.00.12"]
-    CT0 --> BK1["BK cụm con 1 · 06…01.00.00 BK"]
-    BK1 --> BL1["BL cụm con 1"]
-    BL1 --> CT1["BVCT của cụm con 1"]
-    CT1 --> BK2["BK cụm con 2 …"]
+    BL0 --> BK1["ĐƠN VỊ LẮP 1 · 06…01.00.00<br/>BK → BL → đơn vị lắp con → BVCT của nó"]
+    BK1 --> BK2["ĐƠN VỊ LẮP 2 / mạch điện tử<br/>BK → BL → KM → BS → tấm mạch"]
+    BK2 --> CT0["CHI TIẾT của cụm tổng<br/>06…00.00.01 → 06…00.00.12"]
 
     style BK0 fill:#D29922,color:#FFFFFF
     style BK1 fill:#D29922,color:#FFFFFF
     style BK2 fill:#D29922,color:#FFFFFF
     style BL0 fill:#EE7600,color:#FFFFFF
-    style BL1 fill:#EE7600,color:#FFFFFF
     style CT0 fill:#1F6FEB,color:#FFFFFF
-    style CT1 fill:#1F6FEB,color:#FFFFFF
 ```
 
-Trong mỗi cụm, các mục được xếp theo Part Number. Tên tờ có dạng `<PN> BK - <Tên>` hoặc `<PN> - <Tên>`.
+Thứ tự tờ **theo bảng kê của cụm**: sau BK, BL của cụm là các *ĐƠN VỊ LẮP* (mỗi đơn vị lắp / mạch kèm toàn bộ bản vẽ của nó), rồi đến các *CHI TIẾT*; trong mỗi nhóm xếp theo Part Number (`CHI_TIET_TRUOC_CUM_CON = True`: chi tiết trước như bản 1.0–1.2). Tên tờ có dạng `<PN> BK - <Tên>` hoặc `<PN> - <Tên>`.
 
 ### Bảng kê
 
@@ -335,6 +390,9 @@ Mọi tùy chọn nằm ở phần `CẤU HÌNH` đầu file rule, mỗi dòng c
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
+| `TEMPLATE_CHUAN` | `"…\Template\STV-Inventor 2021.idw"` | Template chuẩn cho mọi dự án (`""`: dùng `.idw` cạnh `.iam`) |
+| `HOI_KHUNG_TEN` | `True` | Hộp thoại khung tên (tên người, ngày, đơn vị, dấu) |
+| `KT_CHUC_DANH` | `{"C.N.N.V", "Tổ trưởng", …, "Vẽ"}` | Nhãn chức danh trong khung tên |
 | `THU_MUC_XUAT` | `"2D"` | Thư mục con cạnh `.iam` hoặc đường dẫn đầy đủ |
 | `DUOI_CUM` | `".00"` | Đuôi Part Number của cụm có bảng kê + bản vẽ lắp |
 | `TY_LE_CHUAN` | `{10, 5, 2, 1, 1/2, 1/5 …}` | Dãy tỷ lệ được phép dùng |
@@ -342,7 +400,8 @@ Mọi tùy chọn nằm ở phần `CẤU HÌNH` đầu file rule, mỗi dòng c
 | `HINH_CAT_CANH` | `True` | Hình chiếu cạnh là hình cắt A-A |
 | `BK_CHIA_NHOM` | `True` | Chia nhóm bảng kê |
 | `XUAT_DWG` | `False` | Xuất thêm DWG |
-| `MACH_TU_KHOA` | `{"mach", "pcb"}` | Chữ đầu Tên gọi / Description nhận diện mạch điện tử (chỉ bản vẽ lắp) |
+| `MACH_TU_KHOA` | `{"mach", "pcb"}` | Chữ đầu Tên gọi / Description nhận diện mạch điện tử |
+| `MACH_TAO_BO` | `True` | Mạch: bộ BK, BL, KM, BS, tấm mạch (`False`: chỉ bản vẽ lắp) |
 | `CN_LAM_LAI_BANG_KE` | `True` | Khi cập nhật: làm lại tờ bảng kê |
 | `CN_THEM_BALLOON` | `True` | Khi cập nhật: thêm Balloon cho linh kiện mới |
 
@@ -377,7 +436,7 @@ Thêm câu hỏi thường gặp: [**docs/HUONG_DAN_SU_DUNG.md**](docs/HUONG_DAN
 
 ```text
 creat-drawing-stv/
-├── Creat_Drawing_STV.iLogicVb     # Rule iLogic chính (v1.0)
+├── Creat_Drawing_STV.iLogicVb     # Rule iLogic chính (v1.2)
 ├── README.md                      # Tài liệu này
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── LICENSE                        # Giấy phép MIT
@@ -387,6 +446,7 @@ creat-drawing-stv/
 │   └── images/                    # Ảnh minh họa cho tài liệu
 ├── Template/
 │   └── README.md                  # Yêu cầu template; nơi đặt các bản vẽ mẫu .idw
+├── Mau_du_an/                     # Bộ thư mục dự án mẫu: cần file gì, đặt ở đâu (README từng cấp)
 └── archive/
     └── Creat_Drawing_BangKe_ban_cu.iLogicVb   # Bản cũ (bảng kê vẽ bằng sketch)
 ```

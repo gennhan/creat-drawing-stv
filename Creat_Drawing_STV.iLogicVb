@@ -1,5 +1,10 @@
+AddReference "System.Drawing"
+AddReference "System.IO.Compression"
+AddReference "System.IO.Compression.FileSystem"
+AddReference "System.Xml"
+Imports System.Collections.Generic
 ' =====================================================================
-' Creat Drawing STV v1.0 by GenNhan  (Creat_Drawing_STV.iLogicVb - 12/2026)
+' Creat Drawing STV v1.2 by GenNhan  (Creat_Drawing_STV.iLogicVb - 12/2026)
 ' Xuất tập bản vẽ 2D từ file lắp tổng (.iam) đang mở, đúng phân cấp BOM:
 '
 '   BK tổng - BL tổng - BVCT của tổng - [BK cụm con - BL cụm con - BVCT của cụm con] - ...
@@ -13,9 +18,12 @@
 '   - File lắp tổng (đang mở) luôn có bảng kê + bản vẽ lắp.
 '   - Một file dùng ở nhiều cụm chỉ vẽ 1 lần (ở cụm gặp đầu tiên).
 '
-' Template: file .idw nằm CÙNG THƯ MỤC với file .iam tổng (mỗi dự án một template
-'   vì khung tên ghi tên người khác nhau). Có nhiều file .idw -> hỏi chọn.
-'   Template cần 3 sheet mẫu: "Bang ke" (A4 đứng), "Ban ve lap", "BVCT" (xem Template\README.md).
+' Template: 1 file chuẩn dùng chung (TEMPLATE_CHUAN); để trống thì dùng file .idw cùng thư mục với
+'   file .iam tổng (nhiều file -> hỏi chọn). Template cần 3 sheet mẫu: "Bang ke" (A4 đứng), "Ban ve lap",
+'   "BVCT" (xem Template\README.md).
+' Khung tên: hộp thoại hỏi tên người, ngày, đơn vị, dấu (A, T, B, I) mỗi lần chạy (nhớ trong .iam tổng);
+'   các ô đó của mọi khung tên đổi thành trường iProperty Custom của bản vẽ ("STV ...") -> template
+'   không cần ghi tên người. Không dùng ô nhập (Prompt) nên Inventor không hỏi gì khi mở / thêm tờ.
 ' Bảng kê: Parts List (như Annotate > Parts List), style theo template, đặt trên tờ
 '   "Bang ke" từ 1 hình chiếu ẩn của cụm trên chính tờ đó (để khung tên đọc được
 '   Part Number, tên cụm). Dài hơn BK_SO_DONG dòng -> thêm tờ BK.
@@ -28,10 +36,11 @@
 '   hơn TY_LE_MIN_A4 thì đổi sang A3 ngang.
 '   Bản vẽ chi tiết tự chọn hướng nhìn để hình chiếu đứng là mặt lớn nhất (HUONG_TU_DONG),
 '   cạnh dài / đường tâm nằm ngang (TRUC_DAI_NAM_NGANG).
-' Khung tên: thêm ô nhập sau chữ "Tờ:", "Số tờ:" (chỉ trong bản vẽ xuất ra) rồi điền
-'   số tờ cho mọi tờ; vật liệu, khối lượng, tỷ lệ do khung tên lấy từ mô hình.
-' Mạch điện tử (Tên gọi / Description bắt đầu bằng MACH_TU_KHOA, vd. "Mạch TBTT.01"): chỉ bản vẽ lắp,
-'   không bảng kê, không xuất bản vẽ chi tiết các linh kiện bên trong.
+' Số tờ: ghi chữ ngay sau nhãn "Tờ:", "Số tờ:" của khung tên (sketch "STV So to" của từng tờ);
+'   vật liệu, khối lượng, tỷ lệ do khung tên lấy từ mô hình.
+' Mạch điện tử (Tên gọi / Description bắt đầu bằng MACH_TU_KHOA, vd. "Mạch TBTT.01", file .iam hoặc .ipt):
+'   bộ bản vẽ như mẫu CAD: BK - BL - KM (thống kê linh kiện, từ BOM Altium) - BS (sơ đồ nguyên lý, ảnh)
+'   - tấm mạch PN .01 (3 tờ: mặt trên, mặt dưới, vị trí lỗ khoan); không xuất bản vẽ chi tiết linh kiện.
 ' Xuất file: lưu <PN tổng>.idw vào thư mục THU_MUC_XUAT cạnh file .iam tổng (không xuất PDF:
 '   bản vẽ còn phải ghi kích thước). Đã có thì hỏi ghi đè / lưu bản mới.
 '
@@ -68,17 +77,30 @@ End If
 '==============================
 Dim templatePath As String = TimTemplate(oAsmDoc)
 If templatePath = "" Then
-    MessageBox.Show("Không có file template .idw trong thư mục:" & vbCrLf & _
+    MessageBox.Show("Không có template chuẩn (TEMPLATE_CHUAN = """ & TEMPLATE_CHUAN & """) và không có file .idw trong thư mục:" & vbCrLf & _
                     System.IO.Path.GetDirectoryName(oAsmDoc.FullFileName) & vbCrLf & vbCrLf & _
-                    "Chép file template (có sheet """ & SHEET_BANG_KE & """, """ & SHEET_BAN_VE_LAP & """, """ & SHEET_BVCT & """) vào thư mục này.", TIEU_DE)
+                    "Sửa TEMPLATE_CHUAN trong mục CẤU HÌNH của rule, hoặc chép file template (có sheet """ & _
+                    SHEET_BANG_KE & """, """ & SHEET_BAN_VE_LAP & """, """ & SHEET_BVCT & """) vào thư mục này.", TIEU_DE)
     Exit Sub
 End If
 
 '==============================
 ' 2. Lập danh sách bản vẽ theo phân cấp BOM
 '==============================
+' File lắp tổng phải có Part Number đầy đủ (đuôi DUOI_CUM): là ký hiệu bảng kê, bản vẽ lắp tổng và tên file xuất
+Dim pnKT As String = LayIProp(oAsmDoc.PropertySets, "Design Tracking Properties", "Part Number")
+If KIEM_TRA_IPROP AndAlso (pnKT = "" OrElse Not pnKT.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase)) Then
+    MessageBox.Show("File lắp tổng " & oAsmDoc.DisplayName & " chưa có Part Number đầy đủ" & _
+                    If(pnKT = "", "", " (""" & pnKT & """ không có đuôi " & DUOI_CUM & ")") & "." & vbCrLf & vbCrLf & _
+                    "Điền iProperties của file lắp tổng (Part Number đuôi " & DUOI_CUM & ", Comments, Description, Subject, Project)" & vbCrLf & _
+                    "rồi chạy lại rule. Xem README > Chuẩn bị mô hình.", TIEU_DE, MessageBoxButtons.OK, MessageBoxIcon.Warning)
+    Exit Sub
+End If
+
 m_DaXet.Add(oAsmDoc.FullFileName)
 LapKeHoach(oAsmDoc)
+Dim thieuIProp As System.Collections.Generic.List(Of String) = KiemTraIProp()
+If thieuIProp.Count > 0 Then m_GhiChu.Add(thieuIProp.Count & " file thiếu iProperties (ô tương ứng trên bản vẽ để trống):" & DanhSach(thieuIProp, 10))
 
 Dim soCum As Integer = 0, soCT As Integer = 0
 For Each cv As CongViec In m_ViecLam
@@ -97,12 +119,16 @@ If HOI_XAC_NHAN Then
                         "Sẽ xuất:" & vbCrLf & _
                         "  - " & soCum & " cụm lắp (bảng kê + bản vẽ lắp)" & vbCrLf & _
                         "  - " & soCT & " bản vẽ chi tiết" & vbCrLf & _
-                        If(m_SoMach > 0, "  (" & m_SoMach & " mạch điện tử: chỉ bản vẽ lắp)" & vbCrLf, "") & _
+                        If(m_SoMach > 0, "  (" & m_SoMach & " mạch điện tử: " & If(MACH_TAO_BO, "BK, BL, KM, BS, tấm mạch", "chỉ bản vẽ lắp") & ")" & vbCrLf, "") & _
                         "Không xuất 2D: " & m_SoMua & " dòng sản phẩm mua / không có Part Number, " & _
                         m_SoTieuChuan & " dòng chi tiết tiêu chuẩn." & vbCrLf
     If coXuat Then hoi &= vbCrLf & "Lưu vào: " & System.IO.Path.Combine(thuMucXuat, tenXuat) & " (" & DuoiXuat() & ")" & vbCrLf
+    If thieuIProp.Count > 0 Then
+        hoi &= vbCrLf & "CẢNH BÁO: " & thieuIProp.Count & " file thiếu iProperties, ô tương ứng trên bản vẽ sẽ để trống:" & _
+               DanhSach(thieuIProp, 12) & vbCrLf & "Nên bấm No, điền đủ (README > Chuẩn bị mô hình) rồi chạy lại." & vbCrLf
+    End If
     hoi &= vbCrLf & "Tiếp tục?"
-    If MessageBox.Show(hoi, TIEU_DE, MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Exit Sub
+    If MessageBox.Show(hoi, TIEU_DE, MessageBoxButtons.YesNo, If(thieuIProp.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Question)) <> DialogResult.Yes Then Exit Sub
 End If
 
 ' Đã có bản xuất trước: ghi đè / lưu bản mới (thêm ngày giờ vào tên) / dừng
@@ -137,6 +163,12 @@ Finally
 End Try
 GhiTemplate(oDrawDoc, templatePath)
 
+' Hộp thoại khung tên (mặc định: tên ghi trong template / lần nhập trước), nguồn BOM + ảnh sơ đồ của mạch
+If Not HoiKhungTen(oAsmDoc, oDrawDoc) OrElse Not ChuanBiMach(oAsmDoc, m_DSMach) Then
+    oDrawDoc.Close(True)
+    Exit Sub
+End If
+
 m_MauBK = TimSheetMau(oDrawDoc, SHEET_BANG_KE)
 m_MauBVL = TimSheetMau(oDrawDoc, SHEET_BAN_VE_LAP)
 m_MauBVCT = TimSheetMau(oDrawDoc, SHEET_BVCT)
@@ -147,7 +179,7 @@ Try
     m_GocChieuThuNhat = oDrawDoc.StylesManager.ActiveStandardStyle.FirstAngleProjection
 Catch
 End Try
-If DIEN_TO_SO_TO Then ThemOToVaoKhungTen()
+ApKhungTen(oDrawDoc)
 
 Dim pb As Inventor.ProgressBar = ThisApplication.CreateProgressBar(False, m_ViecLam.Count, TIEU_DE)
 ThisApplication.ScreenUpdating = False
@@ -171,6 +203,7 @@ Try
     ' Xóa 3 sheet mẫu (đã chép xong)
     If XOA_SHEET_MAU Then XoaSheetMau()
 Finally
+    DongDocTam()
     ThisApplication.ScreenUpdating = True
     pb.Close()
 End Try
@@ -201,7 +234,9 @@ End If
 Dim bc As String = "Đã xuất xong (" & CInt((DateTime.Now - batDau).TotalSeconds) & " giây)." & vbCrLf & _
                    "  - Bảng kê: " & m_SoToBK & " tờ, bản vẽ lắp: " & m_SoToBL & " tờ, bản vẽ chi tiết: " & m_SoToCT & " tờ" & vbCrLf & _
                    "  - Khổ A3 ngang: " & m_SoA3 & " tờ, có hình cắt: " & m_SoCat & " tờ" & vbCrLf & _
+                   If(m_SoMachBo > 0, "  - Mạch điện tử: " & m_SoMachBo & " mạch, thêm " & m_SoToMach & " tờ KM / BS / tấm mạch" & vbCrLf, "") & _
                    "  - Lỗi: " & m_SoLoi
+If m_KT IsNot Nothing Then bc &= vbCrLf & vbCrLf & "Tên người, ngày, đơn vị, dấu trong khung tên: iProperties > Custom của bản vẽ (mục """ & KT_IPROP & "..."")."
 If daLuu.Count > 0 Then
     bc &= vbCrLf & vbCrLf & "Đã lưu:"
     For Each f As String In daLuu
@@ -223,10 +258,12 @@ Sub BaoCao(bc As String)
     MessageBox.Show(bc, TIEU_DE)
 End Sub
 
-' Cụm: bảng kê + bản vẽ lắp (mạch điện tử: chỉ bản vẽ lắp); còn lại: bản vẽ chi tiết
+' Mạch điện tử: bộ bản vẽ mạch; cụm: bảng kê + bản vẽ lắp; còn lại: bản vẽ chi tiết
 Sub TaoBanVe(oDrawDoc As DrawingDocument, cv As CongViec)
-    If cv.LaCum Then
-        TaoCum(oDrawDoc, CType(cv.Doc, AssemblyDocument), cv.ChiBVL)
+    If cv.LaMach Then
+        TaoMach(oDrawDoc, cv.Doc)
+    ElseIf cv.LaCum Then
+        TaoCum(oDrawDoc, CType(cv.Doc, AssemblyDocument))
     Else
         TaoChiTiet(oDrawDoc, cv.Doc)
     End If
@@ -248,8 +285,11 @@ End Sub
 
 
 ' ============================ CẤU HÌNH ============================
-Private TIEU_DE As String = "Creat Drawing STV v1.1 by GenNhan"     ' tên công cụ, phiên bản, tác giả: tiêu đề
+Private TIEU_DE As String = "Creat Drawing STV v1.2 by GenNhan"     ' tên công cụ, phiên bản, tác giả: tiêu đề
                                                                     ' hộp tiến trình và các hộp thoại
+' Template chuẩn dùng cho mọi dự án (tên người nhập bằng hộp thoại). "" hoặc file không có: dùng file .idw
+' cùng thư mục với file .iam tổng như bản 1.1.
+Private TEMPLATE_CHUAN As String = "D:\Claude\Export 2D Inventor (STV Standard)\Template\STV-Inventor 2021.idw"
 Private SHEET_BANG_KE As String = "Bang ke"
 Private SHEET_BAN_VE_LAP As String = "Ban ve lap"
 Private SHEET_BVCT As String = "BVCT"
@@ -257,8 +297,21 @@ Private XOA_SHEET_MAU As Boolean = True
 Private HOI_XAC_NHAN As Boolean = True        ' hỏi trước khi xuất (báo số tờ sẽ tạo)
 Private KHUNG_DU_PHONG As String = "KV"       ' khung bản vẽ khi template thiếu sheet mẫu
 Private KHUNG_TEN_DU_PHONG As String = "KTM"  ' khung tên khi template thiếu sheet mẫu
-Private DIEN_TO_SO_TO As Boolean = True       ' thêm ô nhập sau chữ "Tờ:", "Số tờ:" của khung tên (chỉ trong
-                                              ' bản vẽ xuất ra, template giữ nguyên) và điền số tờ cho mọi tờ
+Private DIEN_TO_SO_TO As Boolean = True       ' ghi số tờ ngay sau chữ "Tờ:", "Số tờ:" của khung tên (chữ trên
+                                              ' sketch "STV So to" của tờ, không dùng ô nhập Prompt)
+Private SO_TO_DINH_DANG As String = "00"      ' 1 -> "01"
+Private SO_TO_CACH As Double = 1.5            ' mm, số tờ cách chữ "Tờ:"
+
+' Khung tên: hộp thoại nhập khi chạy rule; ô tên người / ngày / đơn vị / dấu của mọi khung tên đổi thành
+' trường iProperty Custom KT_IPROP & <mục> của bản vẽ. Nhận ô theo nhãn chức danh (ô tên, ô ngày cùng hàng,
+' bên phải nhãn), ô đơn vị (dưới hàng "Tờ:"), ô dấu (các ô dưới nhãn "Dấu").
+Private HOI_KHUNG_TEN As Boolean = True       ' False: không hỏi, dùng giá trị lần trước / ghi trong template
+Private KT_CHUC_DANH As String() = {"C.N.N.V", "Tổ trưởng", "Thiết kế", "Kiểm tra", "K.T.T.C", "Vẽ"}
+Private KT_DAU As String() = {"", "A", "T", "B", "I"}   ' gợi ý cho ô dấu (gõ chữ khác cũng được)
+Private KT_SO_O_DAU As Integer = 3
+Private KT_IPROP As String = "STV "           ' tiền tố iProperty Custom: "STV Thiết kế", "STV Đơn vị 1", "STV Dấu 1"...
+Private KT_TAT As String = " (tắt)"           ' tên viết tắt cho khung tên tờ sau: "STV Thiết kế (tắt)" = "V.T. Trung"
+Private KT_DINH_DANG_NGAY As String = "M/yyyy"  ' ngày mặc định (tháng hiện tại) khi chưa nhập lần nào
 
 ' Xuất file
 Private THU_MUC_XUAT As String = "2D"         ' thư mục con cạnh file .iam tổng, hoặc đường dẫn đầy đủ.
@@ -267,10 +320,21 @@ Private LUU_IDW As Boolean = True             ' lưu <PN tổng>.idw
 Private XUAT_DWG As Boolean = False           ' xuất <PN tổng>.dwg (Inventor tách mỗi tờ một file)
 Private DWG_INI As String = ""                ' file cấu hình xuất DWG (.ini); "" = mặc định của Inventor
 
+' Kiểm tra trước khi xuất: file lắp tổng phải có Part Number đuôi DUOI_CUM (thiếu thì dừng); mọi file sẽ có
+' bản vẽ phải có các iProperty IPROP_CAN (+ Material với chi tiết .ipt) -> thiếu thì cảnh báo ở hộp xác nhận
+Private KIEM_TRA_IPROP As Boolean = True
+Private IPROP_CAN As String()() = { _
+    New String() {"Design Tracking Properties", "Part Number"}, _
+    New String() {"Summary Information", "Comments"}, _
+    New String() {"Design Tracking Properties", "Description"}, _
+    New String() {"Summary Information", "Subject"}, _
+    New String() {"Design Tracking Properties", "Project"}}
+
 ' Phân loại theo Part Number
 Private DUOI_CUM As String = ".00"              ' PN kết thúc bằng đuôi này = cụm có bảng kê + bản vẽ lắp
-Private CHI_TIET_TRUOC_CUM_CON As Boolean = True ' True: BK-BL-chi tiết của cụm, rồi mới đến cụm con
-                                                 ' False: cụm con xen kẽ chi tiết theo thứ tự sắp xếp
+Private CHI_TIET_TRUOC_CUM_CON As Boolean = False ' False: theo thứ tự bảng kê: BK-BL của cụm, các đơn vị lắp (mỗi
+                                                  ' cái kèm toàn bộ bản vẽ của nó), rồi các chi tiết
+                                                  ' True: BK-BL-chi tiết của cụm, rồi mới đến cụm con (bản 1.0-1.2)
 Private SAP_XEP_THEO_PN As Boolean = True        ' True: trong mỗi cụm xếp theo Part Number (ký hiệu)
                                                  ' False: theo số vị trí trong BOM (thứ tự Parts List)
 Private XOA_GHI_CHU_BANG_KE As Boolean = True    ' xóa General Note có sẵn trên sheet mẫu "Bang ke"
@@ -279,11 +343,65 @@ Private XOA_GHI_CHU_MAU_BVCT As Boolean = True   ' xóa General Note mẫu chép
                                                  ' đồng tâm...") vì là ghi chú riêng của chi tiết làm mẫu,
 Private GIU_GHI_CHU_BVCT As String = "yeu cau ky thuat" ' trừ ghi chú bắt đầu bằng chữ này (không dấu)
 
-' Mạch điện tử: cụm (.iam, PN đuôi DUOI_CUM) có Tên gọi (Comments) hoặc Description bắt đầu bằng 1 trong
-' các chữ này (không dấu, không phân biệt hoa thường) -> chỉ bản vẽ lắp: không bảng kê, không xuất bản vẽ
-' chi tiết các linh kiện bên trong (Board, R1, C3...). Trong bảng kê của cụm cha vẫn ở nhóm ĐƠN VỊ LẮP.
+' Mạch điện tử: file (.iam hoặc .ipt, PN đuôi DUOI_CUM) có Tên gọi (Comments) hoặc Description bắt đầu bằng
+' 1 trong các chữ này (không dấu, không phân biệt hoa thường). Không xuất bản vẽ chi tiết các linh kiện bên
+' trong (Board, R1, C3...). Trong bảng kê của cụm cha ở nhóm ĐƠN VỊ LẮP. Bộ bản vẽ (như mẫu CAD MEVM-1):
+'   BK   bảng kê: TÀI LIỆU (BL, KM, BS) + CHI TIẾT (tấm mạch, vị trí 1), ghi chữ vào lưới của khung tên BK
+'   BL   bản vẽ lắp + yêu cầu kỹ thuật MACH_YCKT_BL + chú dẫn 1 chỉ tấm mạch
+'   KM   bảng thống kê linh kiện từ file BOM Altium (.xlsx / .csv): ký hiệu gộp (C3–C11), tên tiếng Việt, số lượng
+'   BS   sơ đồ nguyên lý: mỗi ảnh 1 tờ A3 (ảnh dọc -> A3 đứng)
+'   TM   tấm mạch, PN = PN mạch đổi đuôi DUOI_CUM thành MACH_DUOI_TAM: 3 tờ A3 (MACH_NHAN_TM), tỷ lệ chuẩn,
+'        kích thước bao, dấu tâm lỗ (tờ 3), yêu cầu kỹ thuật
+' Nguồn BOM / ảnh: tự tìm thư mục có tên chứa mã mạch (vd. "PCB\Project Outputs for 1. Mạch TBTT.01") trong
+' thư mục dự án, rồi quanh file mô hình (Altium: ...\ExportSTEP\<mạch>.step); hộp thoại cho sửa lại; nhớ trong
+' iProperty Custom của .iam tổng. Ảnh sơ đồ: ảnh trong thư mục tên có "sch", bỏ ảnh viền tím (layout PCB).
 Private MACH_TU_KHOA As String() = {"mach", "pcb"}
 Private MACH_HINH_CAT As Boolean = False         ' bản vẽ lắp mạch: False = hình chiếu cạnh thường (không cắt)
+Private MACH_TAO_BO As Boolean = True            ' False: chỉ bản vẽ lắp (như bản 1.1)
+Private HOI_NGUON_MACH As Boolean = True         ' hộp thoại xác nhận file BOM / ảnh sơ đồ của các mạch
+Private MACH_DUOI_TAM As String = ".01"
+Private MACH_TEN_TAM As String = "Tấm bảng mạch"
+Private MACH_VAT_LIEU As String = "Chế tạo từ FR4/DIN 7735 HGW 2372.1/BS 3953 EP-4"   ' dòng trên tấm mạch ở BK
+Private MACH_VAT_LIEU_KT As String = "Chế tạo từ FR4/DIN 7735<Br/>HGW 2372.1/BS 3953 EP-4" ' ô vật liệu khung tên
+Private MACH_TL_KM As String = "Bảng thống kê linh kiện"
+Private MACH_TL_BS As String = "Sơ đồ nguyên lý"
+Private MACH_TIEU_DE_KM As String = "BẢNG THỐNG KÊ<Br/>LINH KIỆN"   ' ô tên tài liệu của khung tên
+Private MACH_TIEU_DE_BS As String = "SƠ ĐỒ NGUYÊN LÝ"
+Private MACH_TIEU_DE_TM As String = "TẤM BẢNG MẠCH"
+' Khung tên gốc để tạo khung tên KM / BS / TM (tờ thứ 2 trở đi: tên gốc & KHUNG_TEN_TO_SAU, vd. "KTM BK 2")
+Private MACH_KT_KM As String = "KTM BK"
+Private MACH_KT_BS As String = "KTM BL"
+Private MACH_KT_TM As String = "KTM"
+Private KHUNG_TEN_TO_SAU As String = " 2"
+' Tên các khung tên / ký hiệu rule tạo cho mạch (theo chức năng; tấm mạch: & mã mạch, vd. "TBTT.01")
+Private TEN_KT_KM As String = "KTM Mạch KM - Thống kê linh kiện"
+Private TEN_KT_BS As String = "KTM Mạch BS - Sơ đồ nguyên lý"
+Private TEN_KT_TM As String = "KTM Mạch TM - Tấm mạch "
+Private TEN_KT_TO_SAU As String = " (tờ sau)"     ' khung tên rút gọn của tờ thứ 2 trở đi
+Private TEN_KH_ANH As String = "Ảnh sơ đồ BS - "  ' sketched symbol chứa ảnh: & mã mạch & " tờ k"
+Private MACH_CO_PN As String = "0.3"             ' cm, cỡ chữ ô "<PN> KM" / "<PN> BS" (cỡ gốc 0.35 làm chữ KM, BS rớt dòng)
+Private MACH_NHAN_TM As String() = {"ĐƯỜNG MẠCH MẶT TRÊN", "ĐƯỜNG MẠCH MẶT DƯỚI", "VỊ TRÍ LỖ KHOAN"}
+Private MACH_YCKT_BL As String = "1. Các linh kiện được hàn chắc chắn;" & vbLf & _
+                                 "2. Sau khi hàn cần cắt các đoạn chân tiếp điểm thừa;"
+Private MACH_YCKT_TM As String = "1. Mạch in được phủ lắc xanh;" & vbLf & _
+    "2. Độ rộng tối thiểu của đường mạch in: 0,25mm; Khoảng cách giữa các đường mạch in: 0,25mm; bước của lưới tọa độ: 5mm." & vbLf & _
+    "3. Bố trí các đường mạch in cách biên của tấm mạch không nhỏ hơn 0,5mm." & vbLf & _
+    "4. Sử dụng lớp sơn phủ Urethane Resin để phủ lên trên toàn bộ bề mặt bảng mạch in, chỉ để hở các điểm cần hàn và các lỗ." & vbLf & _
+    "5. Lớp sơn phủ có độ dày nằm trong khoảng 0,03-0,13 mm, yêu cầu lớp sơn phủ đều bề mặt bảng mạch, không được nứt, phồng rộp." & vbLf & _
+    "6. Tên linh kiện, ký hiệu sử dụng font chữ Arial cỡ 1mm; Chữ và đường bao linh kiện phải sắc nét, rõ ràng." & vbLf & _
+    "7. Chiều dày tổng của tấm mạch: 1mm."
+Private MACH_YCKT_LO As String = "1. Kích thước, vị trí lỗ khoan theo file thiết kế gửi kèm;" & vbLf & _
+                                 "2. Lỗ khoan đều, không nứt vỡ."
+Private MACH_DAY_TAM_MAX As Double = 6           ' mm, tấm mạch: chiều dày (cạnh ngắn hộp bao) không quá
+Private MACH_CHO_KICH_THUOC As Double = 12       ' mm, chừa quanh hình tấm mạch cho kích thước bao và nhãn
+Private MACH_NHAN_CACH As Double = 8             ' mm, nhãn "ĐƯỜNG MẠCH..." cách mép trên hình
+Private MACH_KT_CACH As Double = 10              ' mm, đường kích thước bao cách mép hình
+Private MACH_KICH_THUOC_BAO As Boolean = True
+Private MACH_DAU_TAM_LO As Double = 2.5          ' mm, tờ lỗ khoan: lỗ đường kính từ mức này có dấu tâm
+Private MACH_ANH_LIEN_KET As Boolean = False     ' False: nhúng ảnh sơ đồ vào bản vẽ; True: liên kết file ảnh
+Private MACH_ANH_LAYOUT As Double = 0.01         ' tỷ lệ điểm xanh lá + tím + ô liu (đỏ: 0,6 lần) từ mức này: ảnh layout PCB
+Private MACH_CAP_CHA As Integer = 2              ' tìm thư mục nguồn của mạch cả ở thư mục cha của .iam tổng (số cấp)
+Private BK_LE_CHU As Double = 1.5                ' mm, chữ canh trái cách mép ô (bảng kê / KM mạch)
 
 ' Tỷ lệ chuẩn (bản vẽ : thực), xếp từ lớn đến nhỏ. Thêm/bớt tùy ý.
 ' Theo TCVN 7286:2003 (ISO 5455), không dùng tỷ lệ lẻ 1:2.5, 1:4, 1:15, 1:25, 1:40, 1:75.
@@ -356,6 +474,13 @@ Private CN_DOI_TEN_TO As Boolean = True          ' tờ đã có: đổi Part Nu
 ' ============================ TRẠNG THÁI ============================
 Private m_CatCanh As Boolean = HINH_CAT_CANH  ' hình chiếu cạnh là hình cắt (tắt cho bản vẽ lắp mạch điện tử)
 Private m_SoMach As Integer = 0
+Private m_DSMach As New System.Collections.Generic.List(Of Document)   ' mạch điện tử theo thứ tự kế hoạch
+Private m_TTMach As New System.Collections.Generic.Dictionary(Of String, ThongTinMach)(StringComparer.OrdinalIgnoreCase)
+Private m_SoMachBo As Integer = 0
+Private m_SoToMach As Integer = 0
+Private m_DocTam As DrawingDocument = Nothing   ' bản vẽ tạm để nhân bản khung tên (DongDocTam)
+Private m_KT As System.Collections.Generic.Dictionary(Of String, String) = Nothing   ' giá trị khung tên đã nhập
+Private m_SoBoPrompt As Integer = 0
 Private m_ToDaTao As New System.Collections.Generic.List(Of Sheet)  ' tờ TaoToMoi đã tạo (theo thứ tự)
 Private m_SoBalloonMoi As Integer = 0
 Private m_MauBK As Sheet = Nothing
@@ -388,12 +513,50 @@ Private Const LOAI_TIEU_CHUAN As Integer = 3
 Class CongViec
     Public Doc As Document
     Public LaCum As Boolean
-    Public ChiBVL As Boolean        ' mạch điện tử: chỉ bản vẽ lắp
-    Public Sub New(d As Document, cum As Boolean, Optional chiBanVeLap As Boolean = False)
+    Public LaMach As Boolean        ' mạch điện tử: bộ bản vẽ mạch (MACH_TAO_BO = False: chỉ bản vẽ lắp)
+    Public Sub New(d As Document, cum As Boolean, Optional mach As Boolean = False)
         Doc = d
         LaCum = cum
-        ChiBVL = chiBanVeLap
+        LaMach = mach
     End Sub
+End Class
+
+' Mạch điện tử: Part Number, nguồn bảng thống kê linh kiện (BOM) và ảnh sơ đồ nguyên lý
+Class ThongTinMach
+    Public Doc As Document
+    Public PN As String = ""
+    Public PNTam As String = ""      ' tấm mạch
+    Public Ten As String = ""        ' Tên gọi, vd. "Mạch TBTT.01"
+    Public FileBOM As String = ""
+    Public Anh As New System.Collections.Generic.List(Of String)
+End Class
+
+' Tấm mạch trong mô hình mạch: pháp tuyến (trục 0 X, 1 Y, 2 Z của mô hình), phía có linh kiện, hướng đặt hình
+Class TamMach
+    Public Occ As ComponentOccurrence   ' Nothing: không nhận ra / mạch là 1 file .ipt
+    Public Truc As Integer = 2
+    Public Dau As Integer = 1
+    Public Xoay As Integer = -1         ' -1 chưa xét, 0 không xoay, 1 xoay 90° (cạnh dài nằm ngang)
+    Public TyLe As Double = 0
+End Class
+
+' Ô của khung tên nhập bằng hộp thoại. Box = Nothing: ô dấu chưa có chữ (thêm chữ tại Tam)
+Class OKhungTen
+    Public Box As Inventor.TextBox
+    Public Khoa As String
+    Public Tam As Point2d
+    Public Sub New(b As Inventor.TextBox, k As String, Optional p As Point2d = Nothing)
+        Box = b
+        Khoa = k
+        Tam = p
+    End Sub
+End Class
+
+' Lưới bảng vẽ sẵn trong khung tên (bảng kê): ranh giới cột, các dòng, cột theo tiêu đề (cm, trên tờ)
+Class LuoiBang
+    Public X As New System.Collections.Generic.List(Of Double)
+    Public Hang As New System.Collections.Generic.List(Of Double())     ' {y trên, y dưới}, từ trên xuống
+    Public Cot As New System.Collections.Generic.Dictionary(Of String, Integer)
 End Class
 
 ' Parts List của 1 tờ bảng kê (để điền cột Khổ giấy khi đã xuất xong mọi bản vẽ)
@@ -413,8 +576,10 @@ End Class
 ' =====================================================================
 '  TEMPLATE
 ' =====================================================================
-' File .idw cùng thư mục với file lắp; nhiều file thì hỏi chọn. boQua: bản vẽ đang cập nhật (không phải template)
+' Template chuẩn (TEMPLATE_CHUAN); không có thì file .idw cùng thư mục với file lắp, nhiều file thì hỏi chọn.
+' boQua: bản vẽ đang cập nhật (không phải template)
 Function TimTemplate(asmDoc As Document, Optional boQua As String = "") As String
+    If TEMPLATE_CHUAN <> "" AndAlso System.IO.File.Exists(TEMPLATE_CHUAN) Then Return TEMPLATE_CHUAN
     Dim thuMuc As String = System.IO.Path.GetDirectoryName(asmDoc.FullFileName)
     Dim ds As New System.Collections.Generic.List(Of String)
     For Each f As String In System.IO.Directory.GetFiles(thuMuc, "*.idw")
@@ -455,48 +620,6 @@ Function TenGocSheet(sh As Sheet) As String
     Dim t As String = sh.Name
     If t.Contains(":") Then t = t.Substring(0, t.LastIndexOf(":"))
     Return t.Trim()
-End Function
-
-' Khung tên của 3 sheet mẫu: thêm ô nhập (Prompt) "Tờ" / "Số tờ" ngay sau chữ "Tờ:" / "Số tờ:"
-' để DienKhungTen điền được. Chỉ sửa định nghĩa khung tên trong bản vẽ xuất ra.
-Sub ThemOToVaoKhungTen()
-    Dim daXet As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
-    For Each sh As Sheet In New Sheet() {m_MauBK, m_MauBVL, m_MauBVCT}
-        If sh Is Nothing OrElse sh.TitleBlock Is Nothing Then Continue For
-        Dim def As TitleBlockDefinition = sh.TitleBlock.Definition
-        If Not daXet.Add(def.Name) Then Continue For
-        Dim canSua As Boolean = False
-        For Each box As Inventor.TextBox In def.Sketch.TextBoxes
-            If LaNhanTo(box) <> "" Then canSua = True
-        Next
-        If Not canSua Then Continue For
-        Dim sk As DrawingSketch = Nothing
-        Try
-            def.Edit(sk)
-            For Each box As Inventor.TextBox In sk.TextBoxes
-                Dim nhan As String = LaNhanTo(box)
-                If nhan = "to" Then box.FormattedText = box.FormattedText & " <Prompt>Tờ</Prompt>"
-                If nhan = "so to" Then box.FormattedText = box.FormattedText & " <Prompt>Số tờ</Prompt>"
-            Next
-            def.ExitEdit(True)
-        Catch ex As Exception
-            m_GhiChu.Add("Không thêm được ô Tờ/Số tờ vào khung tên """ & def.Name & """: " & ex.Message)
-            If sk IsNot Nothing Then
-                Try
-                    def.ExitEdit(False)
-                Catch
-                End Try
-            End If
-        End Try
-    Next
-End Sub
-
-' "to" / "so to" nếu ô chữ là nhãn "Tờ:" / "Số tờ:" chưa có ô nhập; còn lại ""
-Function LaNhanTo(box As Inventor.TextBox) As String
-    If box.FormattedText.Contains("<Prompt") OrElse box.FormattedText.Contains("<Property") Then Return ""
-    Dim t As String = KhongDau(box.Text).Replace(":", "").Trim().ToLower()
-    If t = "to" OrElse t = "so to" Then Return t
-    Return ""
 End Function
 
 ' Chép sheet mẫu thành sheet mới (cuối bản vẽ), bỏ hình chiếu/Parts List mẫu nếu có.
@@ -673,8 +796,9 @@ Sub LapKeHoach(asm As AssemblyDocument)
         m_DaXet.Add(d.FullFileName)
 
         If loai = LOAI_CUM AndAlso LaMachDienTu(d) Then
-            thuTu.Add(New CongViec(d, True, True))     ' chỉ bản vẽ lắp, không xét bên trong
+            thuTu.Add(New CongViec(d, True, True))     ' bộ bản vẽ mạch, không xét linh kiện bên trong
             m_SoMach += 1
+            m_DSMach.Add(d)
         ElseIf loai = LOAI_CUM Then
             thuTu.Add(d)
         Else
@@ -697,33 +821,29 @@ Sub LapKeHoach(asm As AssemblyDocument)
         Next
     End If
 
-    If CHI_TIET_TRUOC_CUM_CON Then
-        For Each o As Object In thuTu
-            If TypeOf o Is CongViec AndAlso Not CType(o, CongViec).LaCum Then m_ViecLam.Add(CType(o, CongViec))
-        Next
-        For Each o As Object In thuTu
+    ' Theo thứ tự bảng kê của cụm: ĐƠN VỊ LẮP (mỗi cụm con / mạch kèm toàn bộ bản vẽ của nó) rồi CHI TIẾT;
+    ' CHI_TIET_TRUOC_CUM_CON: chi tiết trước, cụm con sau
+    Dim cum As New System.Collections.Generic.List(Of Object), chiTiet As New System.Collections.Generic.List(Of Object)
+    For Each o As Object In thuTu
+        If TypeOf o Is AssemblyDocument OrElse CType(o, CongViec).LaCum Then cum.Add(o) Else chiTiet.Add(o)
+    Next
+    Dim nhom As System.Collections.Generic.List(Of Object)() = If(CHI_TIET_TRUOC_CUM_CON, {chiTiet, cum}, {cum, chiTiet})
+    For Each ds As System.Collections.Generic.List(Of Object) In nhom
+        For Each o As Object In ds
             If TypeOf o Is AssemblyDocument Then
                 LapKeHoach(CType(o, AssemblyDocument))
-            ElseIf CType(o, CongViec).LaCum Then
-                m_ViecLam.Add(CType(o, CongViec))
-            End If
-        Next
-    Else
-        For Each o As Object In thuTu
-            If TypeOf o Is CongViec Then
-                m_ViecLam.Add(CType(o, CongViec))
             Else
-                LapKeHoach(CType(o, AssemblyDocument))
+                m_ViecLam.Add(CType(o, CongViec))
             End If
         Next
-    End If
+    Next
 End Sub
 
 ' Phân loại 1 dòng BOM (dùng chung cho danh sách bản vẽ và các nhóm của bảng kê):
 '   LOAI_BO        Reference / Phantom
 '   LOAI_MUA       linh kiện ảo, không có Part Number, BOM = Purchased  -> SẢN PHẨM MUA
 '   LOAI_TIEU_CHUAN chi tiết Content Center                             -> SẢN PHẨM MUA
-'   LOAI_CUM       .iam có PN đuôi DUOI_CUM                             -> ĐƠN VỊ LẮP
+'   LOAI_CUM       .iam (mạch điện tử: cả .ipt) có PN đuôi DUOI_CUM     -> ĐƠN VỊ LẮP
 '   LOAI_CHI_TIET  còn lại                                              -> CHI TIẾT
 ' d = tài liệu của dòng (Nothing với linh kiện ảo)
 Function PhanLoai(r As BOMRow, ByRef d As Document) As Integer
@@ -741,7 +861,8 @@ Function PhanLoai(r As BOMRow, ByRef d As Document) As Integer
     If LaContentCenter(d) Then Return LOAI_TIEU_CHUAN
     Dim pn As String = LayIProp(d.PropertySets, "Design Tracking Properties", "Part Number")
     If pn = "" OrElse bs = BOMStructureEnum.kPurchasedBOMStructure Then Return LOAI_MUA
-    If pn.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase) AndAlso d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject Then Return LOAI_CUM
+    If pn.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase) AndAlso _
+       (d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject OrElse LaMachDienTu(d)) Then Return LOAI_CUM
     Return LOAI_CHI_TIET
 End Function
 
@@ -788,6 +909,30 @@ Function DongBOM(asm As AssemblyDocument) As System.Collections.Generic.List(Of 
     Return rows
 End Function
 
+' Các file sẽ có bản vẽ (m_ViecLam) thiếu iProperty cần cho khung tên / bảng kê: "<PN> (<file>): Comments, Subject…"
+' Chi tiết (.ipt, không phải mạch) cần thêm Material (vật liệu "Generic" / "Default" mặc định của Inventor = chưa chọn)
+Function KiemTraIProp() As System.Collections.Generic.List(Of String)
+    Dim kq As New System.Collections.Generic.List(Of String)
+    If Not KIEM_TRA_IPROP Then Return kq
+    Dim daXet As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+    For Each cv As CongViec In m_ViecLam
+        Dim d As Document = cv.Doc
+        If Not daXet.Add(d.FullFileName) Then Continue For
+        Dim thieu As New System.Collections.Generic.List(Of String)
+        For Each p As String() In IPROP_CAN
+            If LayIProp(d.PropertySets, p(0), p(1)) = "" Then thieu.Add(p(1))
+        Next
+        If d.DocumentType = DocumentTypeEnum.kPartDocumentObject AndAlso Not cv.LaMach Then
+            Dim vl As String = KhongDau(LayIProp(d.PropertySets, "Design Tracking Properties", "Material")).ToLower()
+            If vl = "" OrElse vl = "generic" OrElse vl = "default" Then thieu.Add("Material")
+        End If
+        If thieu.Count = 0 Then Continue For
+        Dim pn As String = LayIProp(d.PropertySets, "Design Tracking Properties", "Part Number")
+        kq.Add(If(pn = "", "", pn & " ") & "(" & System.IO.Path.GetFileName(d.FullFileName) & "): " & String.Join(", ", thieu))
+    Next
+    Return kq
+End Function
+
 Function LaContentCenter(d As Document) As Boolean
     If d.DocumentType <> DocumentTypeEnum.kPartDocumentObject Then Return False
     Try
@@ -802,10 +947,10 @@ End Function
 ' =====================================================================
 '  CỤM LẮP: tờ bảng kê (Parts List) + tờ bản vẽ lắp
 ' =====================================================================
-' Tờ bảng kê tạo trước để đứng trước bản vẽ lắp. Mạch điện tử (chiBVL): chỉ bản vẽ lắp.
-Sub TaoCum(oDrawDoc As DrawingDocument, asm As AssemblyDocument, Optional chiBVL As Boolean = False)
-    If Not chiBVL Then TaoBangKe(oDrawDoc, asm)
-    TaoBanVeLap(oDrawDoc, asm, chiBVL)
+' Tờ bảng kê tạo trước để đứng trước bản vẽ lắp
+Sub TaoCum(oDrawDoc As DrawingDocument, asm As AssemblyDocument)
+    TaoBangKe(oDrawDoc, asm)
+    TaoBanVeLap(oDrawDoc, asm, False)
 End Sub
 
 ' Tờ thứ k chỉ hiện dòng k*N+1 .. (k+1)*N của Parts List; số tờ theo số dòng thật.
@@ -878,18 +1023,29 @@ Sub TaoBangKe(oDrawDoc As DrawingDocument, asm As AssemblyDocument)
     End If
 End Sub
 
-Sub TaoBanVeLap(oDrawDoc As DrawingDocument, asm As AssemblyDocument, laMach As Boolean)
+' asm: file lắp (mạch điện tử: .iam hoặc .ipt)
+Sub TaoBanVeLap(oDrawDoc As DrawingDocument, asm As Document, laMach As Boolean)
     Dim toBL As Sheet = TaoToMoi(oDrawDoc, m_MauBVL)
     DatTenSheet(toBL, TenSheet(asm, ""))
     If BVL_A3_NGANG AndAlso Not LaA3Ngang(toBL) Then DoiSangA3Ngang(toBL)
+    ' Mạch: yêu cầu kỹ thuật của mạch thay ghi chú mẫu (đặt trước hình chiếu để bố trí tránh)
+    If laMach AndAlso MACH_TAO_BO Then
+        XoaHetGhiChu(toBL)
+        ThemGhiChu(toBL, MACH_YCKT_BL)
+    End If
     CapNhatKhoiLuong(asm)
     Dim catCu As Boolean = m_CatCanh
     If laMach Then m_CatCanh = HINH_CAT_CANH AndAlso MACH_HINH_CAT
+    Dim vD As DrawingView = Nothing
     Try
-        VeBaHinhChieu(toBL, asm, False)
+        vD = VeBaHinhChieu(toBL, asm, False)
     Finally
         m_CatCanh = catCu
     End Try
+    If laMach Then
+        DanhDauTo(toBL, "BL")
+        If MACH_TAO_BO Then ThemBalloonTam(toBL, asm, vD)
+    End If
     DienKhungTen(toBL, "", "", 1, 1)
     m_Kho(asm.FullFileName) = KhoCua(toBL)
     If LaA3Ngang(toBL) Then m_SoA3 += 1
@@ -898,7 +1054,7 @@ End Sub
 
 ' Hình chiếu ẩn (suppressed) của cụm trên tờ bảng kê: làm nguồn cho Parts List và để
 ' khung tên đọc được iProperties của cụm (tờ không có hình chiếu thì các ô này để trống)
-Function ThemHinhAn(oSheet As Sheet, asm As AssemblyDocument) As DrawingView
+Function ThemHinhAn(oSheet As Sheet, asm As Document) As DrawingView
     Try
         Dim v As DrawingView = oSheet.DrawingViews.AddBaseView(asm, _
             ThisApplication.TransientGeometry.CreatePoint2d(1, 1), 0.01, _
@@ -1337,9 +1493,10 @@ Function KhoCua(sh As Sheet) As String
     Return "A4"
 End Function
 
-' Điền ô prompt của khung tên (nếu khung tên có ô prompt); kyHieu / ten = "" thì để nguyên ô đó.
+' Số tờ (GhiSoTo) và ô prompt của khung tên nếu template cũ còn ô prompt; kyHieu / ten = "" thì để nguyên ô đó.
 ' Gọi SAU khi vẽ hình chiếu: đổi sang A3 ngang sẽ gắn lại khung tên và mất giá trị đã điền.
 Sub DienKhungTen(oSheet As Sheet, kyHieu As String, ten As String, toSo As Integer, soTo As Integer)
+    GhiSoTo(oSheet, toSo, soTo)
     Try
         Dim tb As TitleBlock = oSheet.TitleBlock
         If tb Is Nothing Then Exit Sub
@@ -1819,9 +1976,16 @@ End Function
 ' Ghi chú (yêu cầu kỹ thuật...) dời sang phải theo khung tên: ghi chú cất ngoài khổ vẫn ở ngoài,
 ' ghi chú trên khung tên vẫn ở trên khung tên.
 Sub DoiSangA3Ngang(oSheet As Sheet)
+    DoiKhoA3(oSheet, True)
+End Sub
+
+' Đổi tờ sang A3 ngang / đứng (như DoiSangA3Ngang)
+Sub DoiKhoA3(oSheet As Sheet, ngang As Boolean)
+    If ngang AndAlso LaA3Ngang(oSheet) Then Exit Sub
+    If Not ngang AndAlso oSheet.Height > oSheet.Width AndAlso Math.Abs(oSheet.Height - 42) < 0.5 Then Exit Sub
     Dim rongCu As Double = oSheet.Width
     oSheet.Size = DrawingSheetSizeEnum.kA3DrawingSheetSize
-    oSheet.Orientation = PageOrientationTypeEnum.kLandscapePageOrientation
+    oSheet.Orientation = If(ngang, PageOrientationTypeEnum.kLandscapePageOrientation, PageOrientationTypeEnum.kPortraitPageOrientation)
     Dim dx As Double = oSheet.Width - rongCu
     For Each n As GeneralNote In oSheet.DrawingNotes.GeneralNotes
         Try
@@ -1943,17 +2107,26 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
     m_DaXet.Add(oAsmDoc.FullFileName)
     LapKeHoach(oAsmDoc)
     DocToCu(oDrawDoc)
+    Dim thieuIProp As System.Collections.Generic.List(Of String) = KiemTraIProp()
+    If thieuIProp.Count > 0 Then m_GhiChu.Add(thieuIProp.Count & " file thiếu iProperties (ô tương ứng trên bản vẽ để trống):" & DanhSach(thieuIProp, 10))
 
     Dim trongKeHoach As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
     Dim dsMoi As New System.Collections.Generic.List(Of String)
+    Dim dsBoSung As New System.Collections.Generic.List(Of String)      ' mạch đã có bản vẽ lắp, chưa có KM, BS...
+    Dim machCanTao As New System.Collections.Generic.List(Of Document)
     Dim soGiu As Integer = 0, soBK As Integer = 0
     For Each cv As CongViec In m_ViecLam
         trongKeHoach.Add(cv.Doc.FullFileName)
         If m_ToChinh.ContainsKey(cv.Doc.FullFileName) Then
             soGiu += 1
-            If cv.LaCum AndAlso Not cv.ChiBVL Then soBK += 1
+            If cv.LaCum AndAlso Not cv.LaMach Then soBK += 1
+            If cv.LaMach AndAlso MACH_TAO_BO AndAlso Not CoToMach(m_ToChinh(cv.Doc.FullFileName)) Then
+                dsBoSung.Add(TenSheet(cv.Doc, ""))
+                machCanTao.Add(cv.Doc)
+            End If
         Else
-            dsMoi.Add(TenSheet(cv.Doc, "") & If(cv.ChiBVL, "  (mạch điện tử: chỉ bản vẽ lắp)", If(cv.LaCum, "  (bảng kê + bản vẽ lắp)", "")))
+            dsMoi.Add(TenSheet(cv.Doc, "") & If(cv.LaMach, "  (mạch điện tử: " & If(MACH_TAO_BO, "BK, BL, KM, BS, tấm mạch", "chỉ bản vẽ lắp") & ")", If(cv.LaCum, "  (bảng kê + bản vẽ lắp)", "")))
+            If cv.LaMach Then machCanTao.Add(cv.Doc)
         End If
     Next
     Dim dsThua As New System.Collections.Generic.List(Of String)
@@ -1973,11 +2146,14 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
                             "  - Giữ nguyên " & soGiu & " bản vẽ đã có (hình chiếu, kích thước, ghi chú)" & vbCrLf
         If CN_LAM_LAI_BANG_KE Then hoi &= "  - Làm lại bảng kê của " & soBK & " cụm (Balloon đổi số theo)" & vbCrLf
         hoi &= "  - Thêm " & dsMoi.Count & " bản vẽ mới, chèn đúng vị trí theo BOM" & DanhSach(dsMoi, 15) & vbCrLf
+        If dsBoSung.Count > 0 Then hoi &= "  - Bổ sung BK, KM, BS, tấm mạch cho " & dsBoSung.Count & " mạch điện tử đã có bản vẽ lắp" & DanhSach(dsBoSung, 10) & vbCrLf
         If dsThua.Count > 0 Then hoi &= "  - " & dsThua.Count & " tờ không còn trong mô hình (giữ nguyên, dời xuống cuối)" & DanhSach(dsThua, 8) & vbCrLf
+        If thieuIProp.Count > 0 Then hoi &= vbCrLf & "CẢNH BÁO: " & thieuIProp.Count & " file thiếu iProperties (ô trên bản vẽ để trống):" & DanhSach(thieuIProp, 10) & vbCrLf
         If SAO_LUU_TRUOC_CAP_NHAT Then hoi &= vbCrLf & "Trước khi sửa sẽ lưu bản sao vào thư mục """ & THU_MUC_SAO_LUU & """ cạnh file .idw." & vbCrLf
         hoi &= vbCrLf & "Tiếp tục?"
         If MessageBox.Show(hoi, TIEU_DE, MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Exit Sub
     End If
+    If Not HoiKhungTen(oAsmDoc, oDrawDoc) OrElse Not ChuanBiMach(oAsmDoc, machCanTao) Then Exit Sub
 
     '-------- 2. Sao lưu, chép sheet mẫu từ template
     Dim batDau As DateTime = DateTime.Now
@@ -1999,7 +2175,7 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
         m_GocChieuThuNhat = oDrawDoc.StylesManager.ActiveStandardStyle.FirstAngleProjection
     Catch
     End Try
-    If DIEN_TO_SO_TO Then ThemOToVaoKhungTen()
+    ApKhungTen(oDrawDoc)
 
     '-------- 3. Theo thứ tự BOM: giữ tờ cũ / làm lại bảng kê / tạo tờ mới
     Dim thuTu As New System.Collections.Generic.List(Of Sheet)
@@ -2019,7 +2195,10 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
             Dim truoc As Integer = m_ToDaTao.Count
             Try
                 If m_ToChinh.TryGetValue(f, chinh) Then
-                    If cv.LaCum AndAlso Not cv.ChiBVL AndAlso CN_LAM_LAI_BANG_KE AndAlso m_MauBK IsNot Nothing Then
+                    If cv.LaMach Then
+                        ' mạch chỉ có bản vẽ lắp (xuất bằng bản 1.1): thêm BK, KM, BS, tấm mạch
+                        If MACH_TAO_BO AndAlso Not CoToMach(chinh) Then TaoMach(oDrawDoc, cv.Doc, True, KhoCua(ToChinhMach(chinh)))
+                    ElseIf cv.LaCum AndAlso CN_LAM_LAI_BANG_KE AndAlso m_MauBK IsNot Nothing Then
                         LamLaiBangKe(oDrawDoc, CType(cv.Doc, AssemblyDocument), bkCu)
                         cumCu.Add(cv)
                     ElseIf bkCu IsNot Nothing Then
@@ -2035,14 +2214,21 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
             End Try
             ' bảng kê cũ không làm lại được (lỗi) thì giữ nguyên chỗ
             If bkCu IsNot Nothing AndAlso m_ToBK.ContainsKey(f) AndAlso Not thuTu.Contains(bkCu(0)) Then thuTu.AddRange(bkCu)
-            ' tờ vừa tạo (bảng kê mới / tờ của mô hình mới) đứng trước tờ cũ của chính mô hình đó
+            ' tờ vừa tạo (bảng kê mới / tờ của mô hình mới) đứng trước tờ cũ của chính mô hình đó;
+            ' riêng tờ mạch bổ sung (KM, BS, tấm mạch) đứng sau bản vẽ lắp cũ
+            Dim sau As New System.Collections.Generic.List(Of Sheet)
             For k As Integer = truoc To m_ToDaTao.Count - 1
-                thuTu.Add(m_ToDaTao(k))
+                If chinh IsNot Nothing AndAlso cv.LaMach AndAlso LoaiTo(m_ToDaTao(k)) <> "BK" Then
+                    sau.Add(m_ToDaTao(k))
+                Else
+                    thuTu.Add(m_ToDaTao(k))
+                End If
             Next
             If chinh IsNot Nothing Then
                 thuTu.AddRange(chinh)
-                m_Kho(f) = KhoCua(chinh(0))
+                m_Kho(f) = KhoCua(If(cv.LaMach, ToChinhMach(chinh), chinh(0)))
             End If
+            thuTu.AddRange(sau)
         Next
 
         If BK_DIEN_KHO_GIAY Then DienKhoGiay()
@@ -2063,7 +2249,10 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
         XoaSheetMau()
         If CN_SAP_XEP_TO Then SapXepTo(oDrawDoc, thuTu)
         If CN_DOI_TEN_TO Then DoiTenToCu()
+        ' tờ cũ: số tờ trước đây ở ô Prompt (đã bỏ) -> ghi lại bằng chữ
+        If DIEN_TO_SO_TO Then GhiSoToCu()
     Finally
+        DongDocTam()
         ThisApplication.ScreenUpdating = True
         pb.Close()
     End Try
@@ -2075,6 +2264,8 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
                        "  - Thêm mới: " & m_SoMoi & " bản vẽ (tờ mới: bảng kê " & m_SoToBK & ", bản vẽ lắp " & m_SoToBL & ", chi tiết " & m_SoToCT & ")" & vbCrLf & _
                        "  - Balloon mới: " & m_SoBalloonMoi & If(m_SoBalloonMoi > 0, " (kiểm tra vị trí trên tờ:" & DanhSach(TenCacTo(m_ToCoBalloonMoi), 20) & ")", "") & vbCrLf & _
                        "  - Đổi tên " & m_SoDoiTen & " tờ, dời chỗ " & m_SoDoiCho & " tờ" & vbCrLf & _
+                       If(m_SoMachBo > 0, "  - Mạch điện tử: " & m_SoMachBo & " mạch, thêm " & m_SoToMach & " tờ KM / BS / tấm mạch" & vbCrLf, "") & _
+                       If(m_SoBoPrompt > 0, "  - Bỏ " & m_SoBoPrompt & " ô nhập Tờ / Số tờ (Prompt) khỏi khung tên, số tờ ghi bằng chữ" & vbCrLf, "") & _
                        "  - Lỗi: " & m_SoLoi
     If saoLuu <> "" Then bc &= vbCrLf & vbCrLf & "Bản sao trước khi cập nhật:" & vbCrLf & "  " & saoLuu
     If dsMoi.Count > 0 Then bc &= vbCrLf & vbCrLf & "Bản vẽ mới:" & DanhSach(dsMoi, 20)
@@ -2437,17 +2628,34 @@ Function DuongDaiNhat(v As DrawingView, occ As ComponentOccurrence) As DrawingCu
     Dim lon As Double = -1
     For Each c As DrawingCurve In ds
         If tot Is Nothing Then tot = c
-        Try
-            Dim rb As Box2d = c.RangeBox
-            Dim d As Double = rb.MinPoint.DistanceTo(rb.MaxPoint)
-            If d > lon Then
-                lon = d
-                tot = c
-            End If
-        Catch
-        End Try
+        Dim d As Double = DoDaiDuong(c)
+        If d > lon Then
+            lon = d
+            tot = c
+        End If
     Next
     Return tot
+End Function
+
+' Cỡ của đường trên hình chiếu (cm): đoạn thẳng = chiều dài, đường tròn = đường kính, đường khác = khoảng cách 2 đầu
+' (DrawingCurve không có RangeBox)
+Function DoDaiDuong(c As DrawingCurve) As Double
+    Try
+        If c.CurveType = CurveTypeEnum.kCircleCurve Then Return 2 * BanKinh(c)
+        Return c.StartPoint.DistanceTo(c.EndPoint)
+    Catch
+        Return 0
+    End Try
+End Function
+
+' Bán kính (cm trên tờ) của đường tròn trên hình chiếu (DrawingCurve không có Geometry: lấy từ đoạn đầu tiên);
+' 0 nếu không đọc được
+Function BanKinh(c As DrawingCurve) As Double
+    Try
+        Return CType(c.Segments.Item(1).Geometry, Circle2d).Radius
+    Catch
+        Return 0
+    End Try
 End Function
 
 ' Vị trí Balloon: theo hướng từ tâm hình chiếu ra điểm gắn, cách mép hình chiếu CN_BALLOON_CACH;
@@ -2533,6 +2741,7 @@ Sub DoiTenToCu()
             If Not bang.TryGetValue(cv.Doc.FullFileName, ds) Then Continue For
             For Each sh As Sheet In ds
                 Try
+                    If LoaiTo(sh) = "TM" Then Continue For     ' tên tờ tấm mạch bắt đầu bằng PN tấm mạch
                     Dim ten As String = TenGocSheet(sh)
                     Dim k As Integer = ten.IndexOf(" ")
                     Dim dau As String = If(k < 0, ten, ten.Substring(0, k))
@@ -2547,6 +2756,1974 @@ Sub DoiTenToCu()
         Next
     Next
 End Sub
+
+
+
+' =====================================================================
+'  KHUNG TÊN: TÊN NGƯỜI, NGÀY, ĐƠN VỊ, DẤU (hộp thoại -> iProperty Custom của bản vẽ)
+' =====================================================================
+' Các mục của hộp thoại = tên iProperty (không có tiền tố KT_IPROP)
+Function MucKhungTen() As List(Of String)
+    Dim ds As New List(Of String)(KT_CHUC_DANH)
+    ds.Add("Ngày")
+    ds.Add("Đơn vị 1")
+    ds.Add("Đơn vị 2")
+    For i As Integer = 1 To KT_SO_O_DAU
+        ds.Add("Dấu " & i)
+    Next
+    Return ds
+End Function
+
+' Hỏi giá trị khung tên (m_KT). Mặc định: lần nhập trước của dự án (iProperty .iam tổng) -> chữ đang ghi trong
+' khung tên của template / bản vẽ -> lần nhập gần nhất trên máy (file nhớ). False nếu người dùng bấm Hủy.
+Function HoiKhungTen(asm As Document, oDrawDoc As DrawingDocument) As Boolean
+    Dim gt As New Dictionary(Of String, String)
+    Dim psIam As PropertySet = asm.PropertySets.Item("Inventor User Defined Properties")
+    Dim coIam As Boolean = False
+    For Each k As String In MucKhungTen()
+        Try
+            Dim v As Object = psIam.Item(KT_IPROP & k).Value
+            gt(k) = If(v Is Nothing, "", CStr(v).Trim())
+            coIam = True
+        Catch
+        End Try
+    Next
+    If Not coIam Then
+        For Each def As TitleBlockDefinition In oDrawDoc.TitleBlockDefinitions
+            Try
+                DocKhungTen(def, oDrawDoc, gt)
+            Catch
+            End Try
+        Next
+        For Each kv As KeyValuePair(Of String, String) In DocFileNho()
+            If Not gt.ContainsKey(kv.Key) OrElse gt(kv.Key) = "" Then gt(kv.Key) = kv.Value
+        Next
+        gt("Ngày") = DateTime.Now.ToString(KT_DINH_DANG_NGAY)
+    End If
+    For Each k As String In MucKhungTen()
+        If Not gt.ContainsKey(k) Then gt(k) = ""
+    Next
+    If HOI_KHUNG_TEN AndAlso Not HopThoaiKhungTen(gt) Then Return False
+    m_KT = gt
+    ' nhớ cho lần sau (file .iam hỏi lưu khi đóng)
+    For Each k As String In MucKhungTen()
+        DatIProp(psIam, KT_IPROP & k, gt(k))
+    Next
+    GhiFileNho(gt)
+    Return True
+End Function
+
+' Chữ đang ghi ở các ô của 1 khung tên (ô đã đổi thành iProperty thì lấy giá trị iProperty của bản vẽ)
+Sub DocKhungTen(def As TitleBlockDefinition, oDrawDoc As DrawingDocument, gt As Dictionary(Of String, String))
+    For Each o As OKhungTen In TimOKhungTen(def.Sketch)
+        If o.Box Is Nothing OrElse o.Khoa = "Ngày" Then Continue For
+        Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(o.Box.FormattedText, "Property='" & KT_IPROP & "([^']+)'")
+        Dim dong As String()
+        If m.Success Then
+            If o.Khoa = "Đơn vị" Then
+                dong = New String() {LayIProp(oDrawDoc.PropertySets, "Inventor User Defined Properties", KT_IPROP & "Đơn vị 1"), _
+                                     LayIProp(oDrawDoc.PropertySets, "Inventor User Defined Properties", KT_IPROP & "Đơn vị 2")}
+            Else
+                dong = New String() {LayIProp(oDrawDoc.PropertySets, "Inventor User Defined Properties", KT_IPROP & m.Groups(1).Value.Replace(KT_TAT, ""))}
+            End If
+        Else
+            ' xuống dòng trong ô là thẻ <Br/> (TextBox.Text bỏ mất)
+            Dim t As String = System.Text.RegularExpressions.Regex.Replace(o.Box.FormattedText, "<Br\s*/>", vbLf, System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            t = System.Text.RegularExpressions.Regex.Replace(t, "<[^>]+>", "")
+            t = t.Replace("&lt;", "<").Replace("&gt;", ">").Replace("&amp;", "&")
+            dong = t.Replace(vbCr, vbLf).Split(vbLf.ToCharArray(), StringSplitOptions.RemoveEmptyEntries)
+            If dong.Length = 0 Then dong = New String() {""}
+        End If
+        If o.Khoa = "Đơn vị" Then
+            If Not gt.ContainsKey("Đơn vị 1") Then
+                gt("Đơn vị 1") = dong(0).Trim()
+                gt("Đơn vị 2") = If(dong.Length > 1, String.Join(" ", dong, 1, dong.Length - 1).Trim(), "")
+            End If
+        ElseIf Not gt.ContainsKey(o.Khoa) OrElse gt(o.Khoa) = "" Then
+            gt(o.Khoa) = String.Join(" ", dong).Trim()
+        End If
+    Next
+End Sub
+
+' Các ô nhập của khung tên (đọc trên sketch của định nghĩa khung tên, toạ độ của định nghĩa):
+'   - ô tên, ô ngày: cùng hàng, bên phải nhãn chức danh (KT_CHUC_DANH), ô ngày có dạng tháng/năm
+'   - ô đơn vị: chữ nằm dưới hàng "Tờ:", bên phải (1 ô 2 dòng: "Đơn vị"; 2 ô: "Đơn vị 1", "Đơn vị 2")
+'   - ô dấu: các ô (chia bởi đường dọc) của hàng ngay dưới nhãn "Dấu"; ô chưa có chữ: Box = Nothing
+Function TimOKhungTen(sk As DrawingSketch) As List(Of OKhungTen)
+    Dim kq As New List(Of OKhungTen)
+    Dim tg As TransientGeometry = ThisApplication.TransientGeometry
+    Dim ds As New List(Of Inventor.TextBox)
+    For Each b As Inventor.TextBox In sk.TextBoxes
+        ds.Add(b)
+    Next
+    Dim chucDanh As New Dictionary(Of String, String)
+    For Each c As String In KT_CHUC_DANH
+        chucDanh(ChuanNhan(c)) = c
+    Next
+    Dim laNhan As New HashSet(Of Inventor.TextBox)
+    Dim nhanTo As Inventor.TextBox = Nothing, nhanDau As Inventor.TextBox = Nothing
+    For Each b As Inventor.TextBox In ds
+        Dim t As String = ChuanNhan(ChuNhan(b))
+        If chucDanh.ContainsKey(t) OrElse t = "to" OrElse t = "soto" OrElse t = "dau" Then laNhan.Add(b)
+        If t = "to" Then nhanTo = b
+        If t = "dau" Then nhanDau = b
+    Next
+    Dim laO As Func(Of Inventor.TextBox, Boolean) = Function(b As Inventor.TextBox) Not laNhan.Contains(b) AndAlso Not LaTruongKhac(b.FormattedText)
+
+    ' tên, ngày
+    For Each nhan As Inventor.TextBox In ds
+        Dim t As String = ChuanNhan(ChuNhan(nhan))
+        If Not chucDanh.ContainsKey(t) Then Continue For
+        Dim hang As New List(Of Inventor.TextBox)
+        For Each b As Inventor.TextBox In ds
+            If Not laO(b) Then Continue For
+            Dim dx As Double = b.Origin.X - nhan.Origin.X
+            If Math.Abs(b.Origin.Y - nhan.Origin.Y) <= 0.25 AndAlso dx > 0.1 AndAlso dx < 6 Then hang.Add(b)
+        Next
+        hang.Sort(Function(a As Inventor.TextBox, c As Inventor.TextBox) a.Origin.X.CompareTo(c.Origin.X))
+        Dim daTen As Boolean = False, daNgay As Boolean = False
+        For Each b As Inventor.TextBox In hang
+            If LaNgay(b) Then
+                If Not daNgay Then kq.Add(New OKhungTen(b, "Ngày"))
+                daNgay = True
+            ElseIf Not daTen Then
+                kq.Add(New OKhungTen(b, chucDanh(t)))
+                daTen = True
+            End If
+        Next
+    Next
+
+    ' đơn vị
+    If nhanTo IsNot Nothing Then
+        Dim dv As New List(Of Inventor.TextBox)
+        For Each b As Inventor.TextBox In ds
+            If laO(b) AndAlso b.Origin.Y < nhanTo.Origin.Y - 0.2 AndAlso b.Origin.X > nhanTo.Origin.X - 1 Then dv.Add(b)
+        Next
+        dv.Sort(Function(a As Inventor.TextBox, c As Inventor.TextBox) c.Origin.Y.CompareTo(a.Origin.Y))
+        If dv.Count = 1 Then kq.Add(New OKhungTen(dv(0), "Đơn vị"))
+        If dv.Count >= 2 Then
+            kq.Add(New OKhungTen(dv(0), "Đơn vị 1"))
+            kq.Add(New OKhungTen(dv(1), "Đơn vị 2"))
+        End If
+    End If
+
+    ' dấu
+    If nhanDau IsNot Nothing Then
+        Dim ngang As New List(Of Double)
+        Dim doc As New List(Of Double())     ' {x, y dưới, y trên}
+        For Each l As SketchLine In sk.SketchLines
+            Dim a As Point2d = l.StartSketchPoint.Geometry, c As Point2d = l.EndSketchPoint.Geometry
+            If Math.Abs(a.Y - c.Y) < 0.001 AndAlso Math.Min(a.X, c.X) <= nhanDau.Origin.X AndAlso Math.Max(a.X, c.X) >= nhanDau.Origin.X Then ngang.Add(a.Y)
+            If Math.Abs(a.X - c.X) < 0.001 Then doc.Add(New Double() {a.X, Math.Min(a.Y, c.Y), Math.Max(a.Y, c.Y)})
+        Next
+        Dim yTren As Double = Double.MinValue, yDuoi As Double = Double.MinValue
+        For Each y As Double In ngang
+            If y < nhanDau.Origin.Y - 0.05 AndAlso y > yTren Then yTren = y
+        Next
+        For Each y As Double In ngang
+            If y < yTren - 0.05 AndAlso y > yDuoi Then yDuoi = y
+        Next
+        Dim xT As Double = Double.MinValue, xP As Double = Double.MaxValue
+        For Each v As Double() In doc
+            If v(1) > nhanDau.Origin.Y OrElse v(2) < nhanDau.Origin.Y Then Continue For
+            If v(0) < nhanDau.Origin.X AndAlso v(0) > xT Then xT = v(0)
+            If v(0) > nhanDau.Origin.X AndAlso v(0) < xP Then xP = v(0)
+        Next
+        If yDuoi > Double.MinValue AndAlso xT > Double.MinValue AndAlso xP < Double.MaxValue Then
+            Dim yGiua As Double = (yTren + yDuoi) / 2
+            Dim xs As New List(Of Double) From {xT, xP}
+            For Each v As Double() In doc
+                If v(1) <= yGiua AndAlso v(2) >= yGiua AndAlso v(0) > xT + 0.01 AndAlso v(0) < xP - 0.01 Then xs.Add(v(0))
+            Next
+            xs.Sort()
+            For i As Integer = 0 To Math.Min(xs.Count - 1, KT_SO_O_DAU) - 1
+                Dim x1 As Double = xs(i), x2 As Double = xs(i + 1)
+                If x2 - x1 < 0.1 Then Continue For
+                Dim co As Inventor.TextBox = Nothing
+                For Each b As Inventor.TextBox In ds
+                    If laO(b) AndAlso b.Origin.X > x1 AndAlso b.Origin.X < x2 AndAlso b.Origin.Y < yTren AndAlso b.Origin.Y > yDuoi Then co = b
+                Next
+                kq.Add(New OKhungTen(co, "Dấu " & (i + 1), tg.CreatePoint2d((x1 + x2) / 2, yGiua)))
+            Next
+        End If
+    End If
+    Return kq
+End Function
+
+' Ô là trường của Inventor (iProperty mô hình, khối lượng, tỷ lệ, prompt...) mà không phải iProperty khung tên
+Function LaTruongKhac(ft As String) As Boolean
+    If ft.Contains("Property='" & KT_IPROP) Then Return False
+    Return ft.Contains("<Property") OrElse ft.Contains("<PhysicalProperty") OrElse ft.Contains("<DerivedProperty") OrElse ft.Contains("<Prompt")
+End Function
+
+Function LaNgay(b As Inventor.TextBox) As Boolean
+    If b.FormattedText.Contains("Property='" & KT_IPROP & "Ngày'") Then Return True
+    Return System.Text.RegularExpressions.Regex.IsMatch(b.Text.Trim(), "^\d{1,2}\s*[/.\-]\s*\d{2,4}$")
+End Function
+
+' Chữ tĩnh của ô (bỏ ô nhập Prompt và các thẻ định dạng): nhãn " Tờ: <Prompt>Tờ</Prompt>" của bản 1.1 -> " Tờ:"
+Function ChuNhan(b As Inventor.TextBox) As String
+    Dim s As String = System.Text.RegularExpressions.Regex.Replace(b.FormattedText, "<Prompt[^>]*>.*?</Prompt>", "")
+    s = System.Text.RegularExpressions.Regex.Replace(s, "<Br\s*/>", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+    Return System.Text.RegularExpressions.Regex.Replace(s, "<[^>]+>", "")
+End Function
+
+' "Tổ trưởng" -> "totruong", " Tờ:" -> "to"
+Function ChuanNhan(s As String) As String
+    Return KhongDau(s).ToLower().Replace(" ", "").Replace(".", "").Replace(":", "").Replace(vbCr, "").Replace(vbLf, "")
+End Function
+
+' Ghi m_KT vào iProperty Custom của bản vẽ; bỏ ô Prompt Tờ / Số tờ (bản 1.0-1.1 đã thêm); đổi các ô nhập của
+' mọi khung tên thành trường iProperty. Chạy lại nhiều lần vẫn đúng (ô đã đổi vẫn nhận ra).
+Sub ApKhungTen(oDrawDoc As DrawingDocument)
+    Dim ps As PropertySet = oDrawDoc.PropertySets.Item("Inventor User Defined Properties")
+    If m_KT IsNot Nothing Then
+        For Each k As String In MucKhungTen()
+            DatIProp(ps, KT_IPROP & k, m_KT(k))
+        Next
+        For Each k As String In KT_CHUC_DANH
+            DatIProp(ps, KT_IPROP & k & KT_TAT, VietTat(m_KT(k)))
+        Next
+    End If
+    ' chép danh sách trước: sửa định nghĩa trong lúc duyệt collection làm Inventor báo E_FAIL
+    Dim ds As New List(Of TitleBlockDefinition)
+    For Each def As TitleBlockDefinition In oDrawDoc.TitleBlockDefinitions
+        ds.Add(def)
+    Next
+    For Each def As TitleBlockDefinition In ds
+        Dim ten As String = ""
+        Try
+            ten = def.Name
+            SuaKhungTen(def, ps)
+        Catch ex As Exception
+            m_GhiChu.Add("Không sửa được khung tên """ & ten & """: " & ex.Message)
+        End Try
+    Next
+End Sub
+
+' "Vương Tiến Trung" -> "V.T. Trung", "Trương K. Nghĩa" -> "T.K. Nghĩa" (ô tên hẹp của khung tên tờ sau)
+Function VietTat(ten As String) As String
+    Dim tu As String() = ten.Split(New Char() {" "c}, StringSplitOptions.RemoveEmptyEntries)
+    If tu.Length <= 1 Then Return ten.Trim()
+    Dim s As String = ""
+    For i As Integer = 0 To tu.Length - 2
+        s &= If(tu(i).EndsWith("."), tu(i), tu(i).Substring(0, 1) & ".")
+    Next
+    Return s & " " & tu(tu.Length - 1)
+End Function
+
+Sub SuaKhungTen(def As TitleBlockDefinition, ps As PropertySet)
+    Dim rePrompt As New System.Text.RegularExpressions.Regex("\s*<Prompt[^>]*>([^<]*)</Prompt>")
+    Dim boPrompt As System.Text.RegularExpressions.MatchEvaluator = Function(mt As System.Text.RegularExpressions.Match) _
+        If(ChuanNhan(mt.Groups(1).Value) = "to" OrElse ChuanNhan(mt.Groups(1).Value) = "soto", "", mt.Value)
+    Dim can As Boolean = False
+    For Each b As Inventor.TextBox In def.Sketch.TextBoxes
+        If rePrompt.Replace(b.FormattedText, boPrompt) <> b.FormattedText Then can = True
+    Next
+    If m_KT IsNot Nothing AndAlso TimOKhungTen(def.Sketch).Count > 0 Then can = True
+    If Not can Then Exit Sub
+
+    Dim sk As DrawingSketch = Nothing
+    def.Edit(sk)
+    Try
+        For Each b As Inventor.TextBox In sk.TextBoxes
+            Dim moi As String = rePrompt.Replace(b.FormattedText, boPrompt)
+            If moi <> b.FormattedText Then
+                b.FormattedText = moi
+                m_SoBoPrompt += 1
+            End If
+        Next
+        If m_KT IsNot Nothing Then
+            Dim ds As List(Of OKhungTen) = TimOKhungTen(sk)
+            Dim mauDau As Inventor.TextBox = Nothing
+            For Each o As OKhungTen In ds
+                If o.Khoa.StartsWith("Dấu") AndAlso o.Box IsNot Nothing Then mauDau = o.Box
+            Next
+            ' khung tên tờ sau (rút gọn, "... 2"): ô tên hẹp -> tên viết tắt
+            Dim tat As Boolean = def.Name.EndsWith(KHUNG_TEN_TO_SAU) OrElse def.Name.EndsWith(TEN_KT_TO_SAU)
+            For Each o As OKhungTen In ds
+                Dim the As String
+                If o.Khoa = "Đơn vị" Then
+                    the = TheIProp(ps, KT_IPROP & "Đơn vị 1") & If(m_KT("Đơn vị 2") <> "", "<Br/>" & TheIProp(ps, KT_IPROP & "Đơn vị 2"), "")
+                ElseIf tat AndAlso Array.IndexOf(KT_CHUC_DANH, o.Khoa) >= 0 Then
+                    the = TheIProp(ps, KT_IPROP & o.Khoa & KT_TAT)
+                Else
+                    the = TheIProp(ps, KT_IPROP & o.Khoa)
+                End If
+                If o.Box IsNot Nothing Then
+                    Dim moi As String = BocDinhDang(o.Box.FormattedText, the)
+                    If moi <> o.Box.FormattedText Then o.Box.FormattedText = moi
+                Else
+                    ' ô dấu trống: thêm chữ cùng kiểu với ô dấu có sẵn (iProperty trống thì không hiện gì)
+                    Dim t As Inventor.TextBox = sk.TextBoxes.AddFitted(o.Tam, If(mauDau IsNot Nothing, BocDinhDang(mauDau.FormattedText, the), "<StyleOverride FontSize='0.5'>" & the & "</StyleOverride>"))
+                    If mauDau IsNot Nothing Then t.Style = mauDau.Style
+                    t.HorizontalJustification = HorizontalTextAlignmentEnum.kAlignTextCenter
+                    t.VerticalJustification = VerticalTextAlignmentEnum.kAlignTextMiddle
+                End If
+            Next
+        End If
+        def.ExitEdit(True)
+    Catch
+        Try
+            def.ExitEdit(False)
+        Catch
+        End Try
+        Throw
+    End Try
+End Sub
+
+' Trường iProperty Custom của bản vẽ trong khung tên
+Function TheIProp(ps As PropertySet, ten As String) As String
+    Dim p As [Property] = Nothing
+    Try
+        p = ps.Item(ten)
+    Catch
+        p = ps.Add("", ten)
+    End Try
+    Return "<Property Document='drawing' PropertySet='User Defined Properties' Property='" & ten & _
+           "' FormatID='{D5CDD505-2E9C-101B-9397-08002B2CF9AE}' PropertyID='" & p.PropId & "'>" & ten & "</Property>"
+End Function
+
+' Giữ định dạng chữ (StyleOverride bọc ngoài) của ô cũ, thay nội dung
+Function BocDinhDang(ftCu As String, noiDung As String) As String
+    If ftCu.StartsWith("<StyleOverride") Then Return ftCu.Substring(0, ftCu.IndexOf(">") + 1) & noiDung & "</StyleOverride>"
+    Return noiDung
+End Function
+
+Sub DatIProp(ps As PropertySet, ten As String, giaTri As String)
+    Try
+        Try
+            If CStr(ps.Item(ten).Value) <> giaTri Then ps.Item(ten).Value = giaTri
+        Catch
+            ps.Add(giaTri, ten)
+        End Try
+    Catch ex As Exception
+        m_GhiChu.Add("Không ghi được iProperty """ & ten & """: " & ex.Message)
+    End Try
+End Sub
+
+Function FileNho() As String
+    Return System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "STV", "Creat_Drawing_STV_KhungTen.txt")
+End Function
+
+Function DocFileNho() As Dictionary(Of String, String)
+    Dim kq As New Dictionary(Of String, String)
+    Try
+        If System.IO.File.Exists(FileNho()) Then
+            For Each dong As String In System.IO.File.ReadAllLines(FileNho(), System.Text.Encoding.UTF8)
+                Dim k As Integer = dong.IndexOf("=")
+                If k > 0 Then kq(dong.Substring(0, k)) = dong.Substring(k + 1)
+            Next
+        End If
+    Catch
+    End Try
+    Return kq
+End Function
+
+Sub GhiFileNho(gt As Dictionary(Of String, String))
+    Try
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FileNho()))
+        Dim ds As New List(Of String)
+        For Each kv As KeyValuePair(Of String, String) In gt
+            If kv.Key <> "Ngày" Then ds.Add(kv.Key & "=" & kv.Value.Replace(vbCr, " ").Replace(vbLf, " "))
+        Next
+        System.IO.File.WriteAllLines(FileNho(), ds, System.Text.Encoding.UTF8)
+    Catch
+    End Try
+End Sub
+
+Function HopThoaiKhungTen(gt As Dictionary(Of String, String)) As Boolean
+    Dim f As System.Windows.Forms.Form = TaoForm(TIEU_DE & " - Khung tên")
+    Dim bang As System.Windows.Forms.TableLayoutPanel = TaoBang(f, 2)
+    ThemNhan(bang, "Tên người, ngày, đơn vị, dấu ghi vào khung tên của mọi tờ (lưu ở iProperties > Custom của bản vẽ, sửa sau được).", 2)
+    Dim o As New Dictionary(Of String, System.Windows.Forms.Control)
+    For Each k As String In MucKhungTen()
+        Dim c As System.Windows.Forms.Control
+        If k.StartsWith("Dấu") Then
+            Dim cb As New System.Windows.Forms.ComboBox
+            cb.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDown
+            cb.Items.AddRange(KT_DAU)
+            cb.Width = 60
+            c = cb
+        Else
+            c = New System.Windows.Forms.TextBox
+            c.Width = 300
+        End If
+        c.Text = gt(k)
+        Dim nhan As String = If(k = "Đơn vị 1", "Đơn vị (dòng 1)", If(k = "Đơn vị 2", "Đơn vị (dòng 2)", If(k.StartsWith("Dấu"), "Dấu - ô " & k.Substring(4) & " (A, T, B, I)", k)))
+        bang.Controls.Add(New System.Windows.Forms.Label With {.Text = nhan, .AutoSize = True, .Anchor = System.Windows.Forms.AnchorStyles.Left})
+        bang.Controls.Add(c)
+        o(k) = c
+    Next
+    ThemNutOK(f, bang)
+    If f.ShowDialog() <> System.Windows.Forms.DialogResult.OK Then Return False
+    For Each k As String In MucKhungTen()
+        gt(k) = o(k).Text.Trim()
+    Next
+    Return True
+End Function
+
+Function TaoForm(tieuDe As String) As System.Windows.Forms.Form
+    Dim f As New System.Windows.Forms.Form
+    f.Text = tieuDe
+    f.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog
+    f.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen
+    f.MaximizeBox = False
+    f.MinimizeBox = False
+    f.AutoSize = True
+    f.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+    f.TopMost = True
+    Return f
+End Function
+
+Function TaoBang(f As System.Windows.Forms.Form, soCot As Integer) As System.Windows.Forms.TableLayoutPanel
+    Dim bang As New System.Windows.Forms.TableLayoutPanel
+    bang.ColumnCount = soCot
+    bang.AutoSize = True
+    bang.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink
+    bang.Padding = New System.Windows.Forms.Padding(10)
+    f.Controls.Add(bang)
+    Return bang
+End Function
+
+Sub ThemNhan(bang As System.Windows.Forms.TableLayoutPanel, s As String, soCot As Integer, Optional dam As Boolean = False)
+    Dim l As New System.Windows.Forms.Label With {.Text = s, .AutoSize = True, .MaximumSize = New System.Drawing.Size(720, 0)}
+    If dam Then l.Font = New System.Drawing.Font(l.Font, System.Drawing.FontStyle.Bold)
+    l.Margin = New System.Windows.Forms.Padding(3, If(dam, 10, 3), 3, 3)
+    bang.Controls.Add(l)
+    bang.SetColumnSpan(l, soCot)
+End Sub
+
+Sub ThemNutOK(f As System.Windows.Forms.Form, bang As System.Windows.Forms.TableLayoutPanel)
+    Dim nut As New System.Windows.Forms.FlowLayoutPanel With {.AutoSize = True, .FlowDirection = System.Windows.Forms.FlowDirection.RightToLeft, .Anchor = System.Windows.Forms.AnchorStyles.Right}
+    Dim huy As New System.Windows.Forms.Button With {.Text = "Hủy", .DialogResult = System.Windows.Forms.DialogResult.Cancel}
+    Dim ok As New System.Windows.Forms.Button With {.Text = "OK", .DialogResult = System.Windows.Forms.DialogResult.OK}
+    nut.Controls.Add(huy)
+    nut.Controls.Add(ok)
+    bang.Controls.Add(nut)
+    bang.SetColumnSpan(nut, bang.ColumnCount)
+    f.AcceptButton = ok
+    f.CancelButton = huy
+End Sub
+
+
+
+' =====================================================================
+'  SỐ TỜ: chữ ghi ngay sau nhãn "Tờ:", "Số tờ:" của khung tên (sketch TEN_SK_SO_TO của tờ)
+' =====================================================================
+Private TEN_SK_SO_TO As String = "STV So to"
+
+Sub GhiSoTo(oSheet As Sheet, toSo As Integer, soTo As Integer)
+    If Not DIEN_TO_SO_TO Then Exit Sub
+    Try
+        Dim tb As TitleBlock = oSheet.TitleBlock
+        If tb Is Nothing Then Exit Sub
+        XoaSketch(oSheet, TEN_SK_SO_TO)
+        Dim nhan As New List(Of KeyValuePair(Of Inventor.TextBox, Integer))
+        For Each b As Inventor.TextBox In tb.Definition.Sketch.TextBoxes
+            Dim t As String = ChuanNhan(ChuNhan(b))
+            If t = "to" Then nhan.Add(New KeyValuePair(Of Inventor.TextBox, Integer)(b, toSo))
+            If t = "soto" Then nhan.Add(New KeyValuePair(Of Inventor.TextBox, Integer)(b, soTo))
+        Next
+        If nhan.Count = 0 Then Exit Sub
+        Dim tg As TransientGeometry = ThisApplication.TransientGeometry
+        Dim goc As Point2d = tb.Position          ' toạ độ trên tờ = toạ độ trong định nghĩa + Position
+        Dim sk As DrawingSketch = oSheet.Sketches.Add()
+        Try
+            sk.Name = TEN_SK_SO_TO
+        Catch
+        End Try
+        sk.Edit()
+        Try
+            For Each kv As KeyValuePair(Of Inventor.TextBox, Integer) In nhan
+                Dim b As Inventor.TextBox = kv.Key
+                Dim w As Double = DoRongChu(sk, b.FormattedText.TrimEnd(), b.Style)
+                Dim x As Double = b.Origin.X + goc.X
+                If b.HorizontalJustification = HorizontalTextAlignmentEnum.kAlignTextCenter Then x -= w / 2
+                If b.HorizontalJustification = HorizontalTextAlignmentEnum.kAlignTextRight Then x -= w
+                Dim p As Point2d = tg.CreatePoint2d(x + w + SO_TO_CACH / 10, b.Origin.Y + goc.Y)
+                Dim t As Inventor.TextBox = sk.TextBoxes.AddFitted(p, kv.Value.ToString(SO_TO_DINH_DANG))
+                t.Style = b.Style
+                t.VerticalJustification = b.VerticalJustification
+                t.HorizontalJustification = HorizontalTextAlignmentEnum.kAlignTextLeft
+            Next
+        Finally
+            sk.ExitEdit()
+        End Try
+    Catch ex As Exception
+        m_GhiChu.Add("Không ghi được số tờ trên tờ " & TenGocSheet(oSheet) & ": " & ex.Message)
+    End Try
+End Sub
+
+' Cập nhật: tờ cũ chưa có số tờ bằng chữ (số tờ cũ ở ô Prompt đã bỏ). Nhóm theo mô hình (mạch: theo loại tờ).
+Sub GhiSoToCu()
+    For Each bang As Dictionary(Of String, List(Of Sheet)) In {m_ToBK, m_ToChinh}
+        For Each kv As KeyValuePair(Of String, List(Of Sheet)) In bang
+            Dim nhom As New Dictionary(Of String, List(Of Sheet))
+            For Each sh As Sheet In kv.Value
+                Try
+                    Dim k As String = LoaiTo(sh)
+                    If Not nhom.ContainsKey(k) Then nhom(k) = New List(Of Sheet)
+                    nhom(k).Add(sh)
+                Catch
+                End Try
+            Next
+            For Each g As List(Of Sheet) In nhom.Values
+                For i As Integer = 0 To g.Count - 1
+                    Try
+                        If Not CoSketch(g(i), TEN_SK_SO_TO) Then GhiSoTo(g(i), i + 1, g.Count)
+                    Catch
+                    End Try
+                Next
+            Next
+        Next
+    Next
+End Sub
+
+Function CoSketch(sh As Sheet, ten As String) As Boolean
+    For Each sk As DrawingSketch In sh.Sketches
+        If sk.Name = ten Then Return True
+    Next
+    Return False
+End Function
+
+Sub XoaSketch(sh As Sheet, ten As String)
+    For i As Integer = sh.Sketches.Count To 1 Step -1
+        Try
+            If sh.Sketches.Item(i).Name = ten Then sh.Sketches.Item(i).Delete()
+        Catch
+        End Try
+    Next
+End Sub
+
+' Bề rộng (cm) của chữ với kiểu chữ st, đo bằng ô chữ tạm trong sketch đang sửa
+Function DoRongChu(sk As DrawingSketch, ft As String, st As TextStyle) As Double
+    Dim t As Inventor.TextBox = sk.TextBoxes.AddFitted(ThisApplication.TransientGeometry.CreatePoint2d(0, 0), ft)
+    Try
+        If st IsNot Nothing Then t.Style = st
+        Return t.Width
+    Finally
+        t.Delete()
+    End Try
+End Function
+
+' Xuống dòng theo từ cho vừa bề rộng (cm)
+Function TachDong(sk As DrawingSketch, s As String, rong As Double, st As TextStyle) As List(Of String)
+    Dim kq As New List(Of String)
+    If s Is Nothing OrElse s.Trim() = "" Then Return kq
+    If DoRongChu(sk, Esc(s), st) <= rong Then
+        kq.Add(s)
+        Return kq
+    End If
+    Dim cur As String = ""
+    For Each w As String In s.Split(" "c)
+        If w = "" Then Continue For
+        Dim thu As String = If(cur = "", w, cur & " " & w)
+        If cur <> "" AndAlso DoRongChu(sk, Esc(thu), st) > rong Then
+            kq.Add(cur)
+            cur = w
+        Else
+            cur = thu
+        End If
+    Next
+    If cur <> "" Then kq.Add(cur)
+    Return kq
+End Function
+
+Function Esc(s As String) As String
+    Return s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
+End Function
+
+Function GachChan(s As String) As String
+    Return "<StyleOverride Underline='True'>" & Esc(s) & "</StyleOverride>"
+End Function
+
+
+
+' =====================================================================
+'  KHUNG TÊN BIẾN THỂ (KM, BS, tấm mạch): chép định nghĩa khung tên gốc, đổi một số ô
+' =====================================================================
+' thay: loại ô (PN, TEN = Subject, TREN = Project, VATLIEU, KHOILUONG, TYLE) -> chữ mới (formatted text);
+' "{PN}", "{TEN}", "{TREN}" trong chữ mới = trường iProperty gốc của ô đó. Chép qua bản vẽ tạm (CopyTo rồi đổi
+' tên) vì Inventor không có lệnh nhân bản định nghĩa khung tên trong cùng bản vẽ.
+Function KhungTenBien(oDrawDoc As DrawingDocument, goc As String, ten As String, thay As Dictionary(Of String, String)) As TitleBlockDefinition
+    For Each d As TitleBlockDefinition In oDrawDoc.TitleBlockDefinitions
+        If d.Name = ten Then Return d
+    Next
+    Dim src As TitleBlockDefinition = Nothing
+    For Each d As TitleBlockDefinition In oDrawDoc.TitleBlockDefinitions
+        If d.Name = goc Then src = d
+    Next
+    If src Is Nothing Then
+        m_GhiChu.Add("Template không có khung tên """ & goc & """: tờ " & ten & " dùng khung tên của sheet mẫu.")
+        Return Nothing
+    End If
+    If m_DocTam Is Nothing Then
+        m_DocTam = CType(ThisApplication.Documents.Add(DocumentTypeEnum.kDrawingDocumentObject, _
+            ThisApplication.FileManager.GetTemplateFile(DocumentTypeEnum.kDrawingDocumentObject), False), DrawingDocument)
+    End If
+    Dim t As TitleBlockDefinition = src.CopyTo(m_DocTam, True)
+    t.Name = ten
+    Dim sk As DrawingSketch = Nothing
+    t.Edit(sk)
+    Try
+        Dim the As New Dictionary(Of String, String)
+        For Each b As Inventor.TextBox In sk.TextBoxes
+            Dim k As String = LoaiTruong(b.FormattedText)
+            If k <> "" AndAlso Not the.ContainsKey(k) Then the(k) = System.Text.RegularExpressions.Regex.Match(b.FormattedText, "<Property [^>]*>.*?</Property>").Value
+        Next
+        For Each b As Inventor.TextBox In sk.TextBoxes
+            Dim k As String = LoaiTruong(b.FormattedText)
+            If k = "" OrElse Not thay.ContainsKey(k) Then Continue For
+            Dim v As String = thay(k)
+            For Each kv As KeyValuePair(Of String, String) In the
+                v = v.Replace("{" & kv.Key & "}", kv.Value)
+            Next
+            If v = "" Then v = " "
+            b.FormattedText = BocDinhDang(b.FormattedText, v)
+        Next
+        t.ExitEdit(True)
+    Catch
+        Try
+            t.ExitEdit(False)
+        Catch
+        End Try
+        Throw
+    End Try
+    Return t.CopyTo(oDrawDoc, False)
+End Function
+
+Function LoaiTruong(ft As String) As String
+    If ft.Contains("PhysicalPropertyID='72449'") Then Return "KHOILUONG"
+    If ft.Contains("DerivedID='29707'") Then Return "TYLE"
+    Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(ft, "<Property [^>]*FormatID='([^']+)' PropertyID='(\d+)'")
+    If Not m.Success Then Return ""
+    Dim fmt As String = m.Groups(1).Value.ToUpper(), id As String = m.Groups(2).Value
+    If fmt.Contains("32853F0F") Then
+        If id = "5" Then Return "PN"
+        If id = "7" Then Return "TREN"
+        If id = "20" Then Return "VATLIEU"
+    End If
+    If fmt.Contains("F29F85E0") AndAlso id = "3" Then Return "TEN"
+    Return ""
+End Function
+
+Sub DongDocTam()
+    If m_DocTam Is Nothing Then Exit Sub
+    Try
+        m_DocTam.Close(True)
+    Catch
+    End Try
+    m_DocTam = Nothing
+End Sub
+
+Sub DoiKhungTen(sh As Sheet, def As TitleBlockDefinition)
+    If def Is Nothing Then Exit Sub
+    Try
+        If sh.TitleBlock IsNot Nothing Then sh.TitleBlock.Delete()
+        sh.AddTitleBlock(def)
+    Catch ex As Exception
+        m_GhiChu.Add("Không đổi được khung tên tờ " & TenGocSheet(sh) & " sang """ & def.Name & """: " & ex.Message)
+    End Try
+End Sub
+
+' Khung tên tờ KM / BS / TM của mạch (toSau: tờ thứ 2 trở đi, khung tên rút gọn)
+Function KhungTenMach(oDrawDoc As DrawingDocument, loai As String, toSau As Boolean, m As ThongTinMach) As TitleBlockDefinition
+    Dim thay As New Dictionary(Of String, String)
+    Dim goc As String, ten As String
+    Select Case loai
+        Case "KM"
+            goc = MACH_KT_KM
+            ten = TEN_KT_KM
+            thay("PN") = "<StyleOverride FontSize='" & MACH_CO_PN & "'>{PN} KM</StyleOverride>"
+            thay("TEN") = MACH_TIEU_DE_KM
+            thay("TREN") = "{TEN}"
+        Case "BS"
+            goc = MACH_KT_BS
+            ten = TEN_KT_BS
+            thay("PN") = "<StyleOverride FontSize='" & MACH_CO_PN & "'>{PN} BS</StyleOverride>"
+            thay("TEN") = MACH_TIEU_DE_BS
+            thay("TREN") = "{TEN}"
+            thay("TYLE") = ""
+            thay("KHOILUONG") = ""
+            thay("VATLIEU") = ""
+        Case Else
+            goc = MACH_KT_TM
+            ' 1 khung tên riêng cho mỗi mạch (ô PN tấm mạch ghi tĩnh); tên theo mã mạch, trùng tên với khung tên
+            ' của mạch khác (khác PN tấm mạch) thì thêm PN
+            ten = TEN_KT_TM & MaMach(m)
+            For Each d As TitleBlockDefinition In oDrawDoc.TitleBlockDefinitions
+                If d.Name = ten AndAlso Not KhungTenCoChu(d, Esc(m.PNTam)) Then ten &= " (" & m.PNTam & ")"
+            Next
+            thay("PN") = Esc(m.PNTam)
+            thay("TEN") = MACH_TIEU_DE_TM
+            thay("TREN") = "{TEN}"
+            thay("VATLIEU") = MACH_VAT_LIEU_KT
+            thay("KHOILUONG") = ""
+    End Select
+    If toSau Then
+        goc &= KHUNG_TEN_TO_SAU
+        ten &= TEN_KT_TO_SAU
+    End If
+    Try
+        Return KhungTenBien(oDrawDoc, goc, ten, thay)
+    Catch ex As Exception
+        m_GhiChu.Add("Không tạo được khung tên """ & ten & """: " & ex.Message)
+        Return Nothing
+    End Try
+End Function
+
+' Mã mạch: Tên gọi bỏ chữ "Mạch" / "PCB" đầu ("Mạch TBTT.01" -> "TBTT.01"); không có tên thì Part Number
+Function MaMach(m As ThongTinMach) As String
+    Dim s As String = m.Ten.Trim()
+    For Each k As String In MACH_TU_KHOA
+        Dim dau As String = KhongDau(s).ToLower()
+        If dau.StartsWith(k & " ") Then s = s.Substring(s.IndexOf(" ") + 1).Trim()
+    Next
+    Return If(s = "", m.PN, s)
+End Function
+
+' Định nghĩa khung tên có ô chữ chứa ft
+Function KhungTenCoChu(def As TitleBlockDefinition, ft As String) As Boolean
+    For Each b As Inventor.TextBox In def.Sketch.TextBoxes
+        If b.FormattedText.Contains(ft) Then Return True
+    Next
+    Return False
+End Function
+
+
+
+' =====================================================================
+'  MẠCH ĐIỆN TỬ: BK - BL - KM - BS - tấm mạch (3 tờ)
+' =====================================================================
+' coBL: cập nhật bản vẽ đã có bản vẽ lắp mạch (khoBL = khổ của nó) -> chỉ thêm các tờ còn thiếu
+Sub TaoMach(oDrawDoc As DrawingDocument, d As Document, Optional coBL As Boolean = False, Optional khoBL As String = "")
+    If Not MACH_TAO_BO Then
+        If Not coBL Then TaoBanVeLap(oDrawDoc, d, True)
+        Exit Sub
+    End If
+    Dim m As ThongTinMach = Nothing
+    If Not m_TTMach.TryGetValue(d.FullFileName, m) Then m = TaoThongTinMach(d)
+    Dim toBK As Sheet = TaoToBKMach(oDrawDoc, m)
+    If Not coBL Then
+        TaoBanVeLap(oDrawDoc, d, True)
+        khoBL = ""
+        m_Kho.TryGetValue(d.FullFileName, khoBL)
+    End If
+    Dim khoKM As String = TaoThongKe(oDrawDoc, m)
+    Dim khoBS As String = TaoSoDo(oDrawDoc, m)
+    Dim khoTM As String = TaoTamMach(oDrawDoc, m)
+    If toBK IsNot Nothing Then GhiBKMach(oDrawDoc, toBK, m, If(khoBL, ""), khoKM, khoBS, khoTM)
+    m_SoMachBo += 1
+End Sub
+
+Function TaoThongTinMach(d As Document) As ThongTinMach
+    Dim m As New ThongTinMach
+    m.Doc = d
+    m.PN = LayIProp(d.PropertySets, "Design Tracking Properties", "Part Number")
+    If m.PN.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase) Then
+        m.PNTam = m.PN.Substring(0, m.PN.Length - DUOI_CUM.Length) & MACH_DUOI_TAM
+    Else
+        m.PNTam = m.PN & MACH_DUOI_TAM
+    End If
+    m.Ten = TenGoi(d.PropertySets)
+    Return m
+End Function
+
+' Tìm nguồn BOM / ảnh cho các mạch, hỏi xác nhận, nhớ trong .iam tổng. False nếu người dùng bấm Hủy.
+Function ChuanBiMach(asm As Document, ds As List(Of Document)) As Boolean
+    If Not MACH_TAO_BO OrElse ds.Count = 0 Then Return True
+    Dim psIam As PropertySet = asm.PropertySets.Item("Inventor User Defined Properties")
+    Dim thuMucTong As String = System.IO.Path.GetDirectoryName(asm.FullFileName)
+    Dim cacMach As New List(Of ThongTinMach)
+    For Each d As Document In ds
+        Dim m As ThongTinMach = TaoThongTinMach(d)
+        Dim khoa As String = KT_IPROP & "Mạch " & m.PN
+        Dim bom As String = LayIProp(asm.PropertySets, "Inventor User Defined Properties", khoa & " BOM")
+        If bom <> "" AndAlso System.IO.File.Exists(bom) Then m.FileBOM = bom
+        For Each a As String In LayIProp(asm.PropertySets, "Inventor User Defined Properties", khoa & " Ảnh").Split(";"c)
+            If a.Trim() <> "" AndAlso System.IO.File.Exists(a.Trim()) Then m.Anh.Add(a.Trim())
+        Next
+        If m.FileBOM = "" OrElse m.Anh.Count = 0 Then TimNguonMach(m, thuMucTong)
+        m_TTMach(d.FullFileName) = m
+        cacMach.Add(m)
+    Next
+    If HOI_NGUON_MACH AndAlso Not HopThoaiMach(cacMach) Then Return False
+    For Each m As ThongTinMach In cacMach
+        Dim khoa As String = KT_IPROP & "Mạch " & m.PN
+        DatIProp(psIam, khoa & " BOM", m.FileBOM)
+        DatIProp(psIam, khoa & " Ảnh", String.Join(";", m.Anh))
+    Next
+    Return True
+End Function
+
+' 1. thư mục trong thư mục dự án có tên chứa mã mạch (vd. "PCB\Project Outputs for 1. Mạch TBTT.01")
+' 2. quanh file mô hình (Altium: <Project Outputs>\ExportSTEP\<mạch>.step -> BOM, ảnh ở thư mục cha)
+Sub TimNguonMach(m As ThongTinMach, thuMucTong As String)
+    Dim goc As New List(Of String)
+    Dim ma As String = KhongDau(m.Ten).ToLower().Trim()
+    For Each k As String In MACH_TU_KHOA
+        If ma.StartsWith(k & " ") Then ma = ma.Substring(k.Length).Trim()
+    Next
+    If ma.Length >= 3 Then
+        ' thư mục dự án và 2 cấp cha (cụm con thường nằm trong thư mục con của dự án, PCB ở thư mục dự án)
+        Dim dau As String = thuMucTong
+        For lan As Integer = 0 To MACH_CAP_CHA
+            For Each d As String In LietKeThuMuc(dau, 4)
+                If KhongDau(System.IO.Path.GetFileName(d)).ToLower().Contains(ma) AndAlso Not goc.Contains(d) Then goc.Add(d)
+            Next
+            If goc.Count > 0 Then Exit For
+            dau = System.IO.Path.GetDirectoryName(dau)
+            If dau Is Nothing OrElse System.IO.Path.GetPathRoot(dau) = dau Then Exit For
+        Next
+    End If
+    Dim tm As String = System.IO.Path.GetDirectoryName(m.Doc.FullFileName)
+    goc.Add(tm)
+    Dim cha As String = System.IO.Path.GetDirectoryName(tm)
+    If cha IsNot Nothing Then goc.Add(cha)
+    For Each g As String In goc
+        If m.FileBOM = "" Then m.FileBOM = TimFileBOM(g)
+        If m.Anh.Count = 0 Then TimAnhSoDo(g, m.Anh)
+        If m.FileBOM <> "" AndAlso m.Anh.Count > 0 Then Exit For
+    Next
+End Sub
+
+' Thư mục con đến độ sâu sau (bỏ OldVersions, sao lưu, thư mục xuất)
+Function LietKeThuMuc(goc As String, sau As Integer) As List(Of String)
+    Dim kq As New List(Of String)
+    Dim boQua As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"OldVersions", THU_MUC_SAO_LUU, THU_MUC_XUAT}
+    Dim muc As New List(Of String) From {goc}
+    For lan As Integer = 1 To sau
+        Dim tiep As New List(Of String)
+        For Each d As String In muc
+            Try
+                For Each c As String In System.IO.Directory.GetDirectories(d)
+                    If boQua.Contains(System.IO.Path.GetFileName(c)) Then Continue For
+                    kq.Add(c)
+                    tiep.Add(c)
+                Next
+            Catch
+            End Try
+        Next
+        muc = tiep
+    Next
+    Return kq
+End Function
+
+' File BOM Altium ("Bill of Materials-*.xlsx"; không có thì file .xlsx / .csv tên có "bom" hoặc trong thư mục BOM)
+Function TimFileBOM(g As String) As String
+    Dim ds As New List(Of String) From {g}
+    ds.AddRange(LietKeThuMuc(g, 2))
+    Dim duPhong As String = ""
+    For Each d As String In ds
+        Try
+            For Each f As String In System.IO.Directory.GetFiles(d)
+                Dim e As String = System.IO.Path.GetExtension(f).ToLower()
+                If (e <> ".xlsx" AndAlso e <> ".csv") OrElse System.IO.Path.GetFileName(f).StartsWith("~$") Then Continue For
+                Dim t As String = KhongDau(System.IO.Path.GetFileNameWithoutExtension(f)).ToLower()
+                If t.Contains("bill of materials") Then Return f
+                If duPhong = "" AndAlso (t.Contains("bom") OrElse KhongDau(System.IO.Path.GetFileName(d)).ToLower() = "bom") Then duPhong = f
+            Next
+        Catch
+        End Try
+    Next
+    Return duPhong
+End Function
+
+' Ảnh sơ đồ nguyên lý: ảnh trong thư mục tên có "sch" / "so do", bỏ ảnh layout PCB (LaAnhSoDo)
+Sub TimAnhSoDo(g As String, kq As List(Of String))
+    Dim ds As New List(Of String) From {g}
+    ds.AddRange(LietKeThuMuc(g, 2))
+    For Each d As String In ds
+        Dim t As String = KhongDau(System.IO.Path.GetFileName(d)).ToLower()
+        If Not (t.Contains("sch") OrElse t.Contains("so do")) Then Continue For
+        Dim anh As New List(Of String)
+        Try
+            For Each f As String In System.IO.Directory.GetFiles(d)
+                Select Case System.IO.Path.GetExtension(f).ToLower()
+                    Case ".jpg", ".jpeg", ".png", ".bmp"
+                        anh.Add(f)
+                End Select
+            Next
+        Catch
+        End Try
+        anh.Sort(StringComparer.OrdinalIgnoreCase)
+        For Each f As String In anh
+            If LaAnhSoDo(f) Then kq.Add(f)
+        Next
+        If kq.Count > 0 Then Exit Sub
+    Next
+End Sub
+
+' Sơ đồ Altium: nền trắng / kem, dây xanh lam, ít chữ đỏ sẫm, linh kiện vàng nhạt; ảnh layout PCB có màu xanh lá,
+' tím (mặt trên), vàng ô liu (lớp chữ mặt dưới) và nhiều pad đỏ. Lấy mẫu 80 x 80 điểm (đo trên 17 ảnh Altium:
+' sơ đồ có xanh lá + tím + ô liu <= 0,1 %, đỏ <= 0,4 %; layout >= 1 % hoặc đỏ >= 0,8 %).
+' Không đọc được ảnh thì coi là sơ đồ.
+Function LaAnhSoDo(duongDan As String) As Boolean
+    Try
+        Using bm As New System.Drawing.Bitmap(duongDan)
+            Dim n As Integer = 0, mau As Integer = 0, do_ As Integer = 0
+            For i As Integer = 0 To 79
+                For j As Integer = 0 To 79
+                    Dim c As System.Drawing.Color = bm.GetPixel(Math.Min(bm.Width - 1, CInt(bm.Width * (i + 0.5) / 80)), Math.Min(bm.Height - 1, CInt(bm.Height * (j + 0.5) / 80)))
+                    Dim r As Integer = c.R, g As Integer = c.G, b As Integer = c.B
+                    n += 1
+                    If Math.Min(r, Math.Min(g, b)) > 235 Then Continue For
+                    If (g > r + 50 AndAlso g > b + 50) OrElse (r > g + 50 AndAlso b > g + 50) OrElse _
+                       (r > b + 40 AndAlso g > b + 40 AndAlso Math.Abs(r - g) < 40 AndAlso r < 235) Then
+                        mau += 1
+                    ElseIf r > g + 60 AndAlso r > b + 60 Then
+                        do_ += 1
+                    End If
+                Next
+            Next
+            Return mau < n * MACH_ANH_LAYOUT AndAlso do_ < n * MACH_ANH_LAYOUT * 0.6
+        End Using
+    Catch
+    End Try
+    Return True
+End Function
+
+Function KichThuocAnh(duongDan As String) As Integer()
+    Try
+        Using fs As New System.IO.FileStream(duongDan, System.IO.FileMode.Open, System.IO.FileAccess.Read)
+            Using img As System.Drawing.Image = System.Drawing.Image.FromStream(fs, False, False)
+                Return New Integer() {img.Width, img.Height}
+            End Using
+        End Using
+    Catch
+        Return Nothing
+    End Try
+End Function
+
+Function HopThoaiMach(ds As List(Of ThongTinMach)) As Boolean
+    Dim f As System.Windows.Forms.Form = TaoForm(TIEU_DE & " - Mạch điện tử")
+    Dim bang As System.Windows.Forms.TableLayoutPanel = TaoBang(f, 3)
+    ThemNhan(bang, "Nguồn cho bảng thống kê linh kiện (KM: file BOM của Altium, .xlsx / .csv) và sơ đồ nguyên lý (BS: ảnh, mỗi ảnh 1 tờ, cách nhau bằng dấu ;). Để trống: không tạo tờ đó.", 3)
+    Dim oBOM As New List(Of System.Windows.Forms.TextBox), oAnh As New List(Of System.Windows.Forms.TextBox)
+    For Each m As ThongTinMach In ds
+        ThemNhan(bang, m.PN & "   " & m.Ten, 3, True)
+        Dim tB As New System.Windows.Forms.TextBox With {.Width = 600, .Text = m.FileBOM}
+        Dim tA As New System.Windows.Forms.TextBox With {.Width = 600, .Text = String.Join("; ", m.Anh)}
+        For Each cap As Object() In New Object()() {New Object() {"BOM", tB, "BOM (*.xlsx;*.csv)|*.xlsx;*.csv", False}, _
+                                                    New Object() {"Ảnh sơ đồ", tA, "Ảnh (*.jpg;*.jpeg;*.png;*.bmp)|*.jpg;*.jpeg;*.png;*.bmp", True}}
+            Dim o As System.Windows.Forms.TextBox = CType(cap(1), System.Windows.Forms.TextBox)
+            Dim loc As String = CStr(cap(2))
+            Dim nhieu As Boolean = CBool(cap(3))
+            Dim nut As New System.Windows.Forms.Button With {.Text = "...", .Width = 32}
+            AddHandler nut.Click, Sub(s As Object, e As EventArgs) ChonFile(o, loc, nhieu)
+            bang.Controls.Add(New System.Windows.Forms.Label With {.Text = CStr(cap(0)), .AutoSize = True, .Anchor = System.Windows.Forms.AnchorStyles.Left})
+            bang.Controls.Add(o)
+            bang.Controls.Add(nut)
+        Next
+        oBOM.Add(tB)
+        oAnh.Add(tA)
+    Next
+    ThemNutOK(f, bang)
+    If f.ShowDialog() <> System.Windows.Forms.DialogResult.OK Then Return False
+    For i As Integer = 0 To ds.Count - 1
+        ds(i).FileBOM = oBOM(i).Text.Trim()
+        ds(i).Anh.Clear()
+        For Each a As String In oAnh(i).Text.Split(";"c)
+            If a.Trim() = "" Then Continue For
+            If System.IO.File.Exists(a.Trim()) Then
+                ds(i).Anh.Add(a.Trim())
+            Else
+                m_GhiChu.Add("Không có file ảnh " & a.Trim())
+            End If
+        Next
+    Next
+    Return True
+End Function
+
+Sub ChonFile(o As System.Windows.Forms.TextBox, loc As String, nhieu As Boolean)
+    Using d As New System.Windows.Forms.OpenFileDialog
+        d.Filter = loc
+        d.Multiselect = nhieu
+        Try
+            Dim dau As String = o.Text.Split(";"c)(0).Trim()
+            If dau <> "" Then d.InitialDirectory = System.IO.Path.GetDirectoryName(dau)
+        Catch
+        End Try
+        If d.ShowDialog() = System.Windows.Forms.DialogResult.OK Then o.Text = String.Join("; ", d.FileNames)
+    End Using
+End Sub
+
+' Tờ có chữ ghi trực tiếp vào lưới bảng của khung tên: xóa ghi chú mẫu, hình chiếu ẩn của mạch (khung tên
+' đọc PN, tên mạch từ mô hình của hình chiếu đầu tiên)
+Function TaoToBang(oDrawDoc As DrawingDocument, m As ThongTinMach, mau As Sheet, kt As TitleBlockDefinition) As Sheet
+    Dim sh As Sheet = TaoToMoi(oDrawDoc, mau)
+    XoaHetGhiChu(sh)
+    DoiKhungTen(sh, kt)
+    Dim v As DrawingView = ThemHinhAn(sh, m.Doc)
+    If v IsNot Nothing Then
+        Try
+            v.Suppressed = True
+        Catch
+        End Try
+    End If
+    Return sh
+End Function
+
+Function TaoToBKMach(oDrawDoc As DrawingDocument, m As ThongTinMach) As Sheet
+    If m_MauBK Is Nothing Then Return Nothing
+    Dim sh As Sheet = TaoToBang(oDrawDoc, m, m_MauBK, Nothing)
+    DatTenSheet(sh, TenSheet(m.Doc, " BK"))
+    DanhDauTo(sh, "BK")
+    m_SoToBK += 1
+    Return sh
+End Function
+
+' Bảng kê mạch: TÀI LIỆU (BL, KM, BS) - CHI TIẾT (vật liệu, tấm mạch vị trí 1)
+Sub GhiBKMach(oDrawDoc As DrawingDocument, sh As Sheet, m As ThongTinMach, khoBL As String, khoKM As String, khoBS As String, khoTM As String)
+    Dim l As LuoiBang = DocLuoi(sh)
+    If l Is Nothing Then
+        m_GhiChu.Add("Bảng kê " & m.Ten & ": khung tên tờ bảng kê không có lưới bảng (cột Ký hiệu, Tên gọi), không ghi được.")
+        Exit Sub
+    End If
+    Dim st As TextStyle = KieuChuBang(oDrawDoc)
+    Dim sk As DrawingSketch = sh.Sketches.Add()
+    sk.Edit()
+    Try
+        Dim h As Integer = 0
+        GhiO(sk, l, h, "ten", GachChan(BK_TEN_NHOM(0)), st)
+        h += 1
+        For Each tl As String() In New String()() {New String() {khoBL, " BL", m.Ten, "1"}, New String() {khoKM, " KM", MACH_TL_KM, ""}, New String() {khoBS, " BS", MACH_TL_BS, ""}}
+            If tl(0) = "" AndAlso tl(1) <> " BL" Then Continue For
+            GhiO(sk, l, h, "kho", tl(0), st)
+            GhiO(sk, l, h, "kyhieu", Esc(m.PN & tl(1)), st)
+            GhiO(sk, l, h, "ten", Esc(tl(2)), st, False)
+            GhiO(sk, l, h, "sl", tl(3), st)
+            h += 1
+        Next
+        h += 1
+        GhiO(sk, l, h, "ten", GachChan(BK_TEN_NHOM(2)), st)
+        h += 1
+        If khoTM <> "" Then
+            For Each dong As String In TachDong(sk, MACH_VAT_LIEU, RongCot(l, "ten"), st)
+                GhiO(sk, l, h, "ten", Esc(dong), st, False)
+                h += 1
+            Next
+            GhiO(sk, l, h, "kho", khoTM, st)
+            GhiO(sk, l, h, "vitri", "1", st)
+            GhiO(sk, l, h, "kyhieu", Esc(m.PNTam), st)
+            GhiO(sk, l, h, "ten", Esc(MACH_TEN_TAM), st, False)
+            GhiO(sk, l, h, "sl", "1", st)
+        End If
+    Finally
+        sk.ExitEdit()
+    End Try
+    DienKhungTen(sh, "", "", 1, 1)
+End Sub
+
+' Bảng thống kê linh kiện (KM): đọc BOM, mỗi linh kiện 1 hoặc vài dòng (ký hiệu / tên dài thì xuống dòng)
+Function TaoThongKe(oDrawDoc As DrawingDocument, m As ThongTinMach) As String
+    If m_MauBK Is Nothing Then Return ""
+    Dim ds As List(Of String()) = Nothing
+    If m.FileBOM <> "" Then
+        Dim xem As New List(Of String)
+        Try
+            ds = DongThongKe(m.FileBOM, xem)
+        Catch ex As Exception
+            m_GhiChu.Add("KM " & m.Ten & ": không đọc được BOM " & System.IO.Path.GetFileName(m.FileBOM) & " (" & ex.Message & "), bảng để trống.")
+        End Try
+        If xem.Count > 0 Then m_GhiChu.Add("KM " & m.Ten & ": kiểm tra tên gọi " & String.Join(", ", xem))
+    Else
+        m_GhiChu.Add("KM " & m.Ten & ": không có file BOM, bảng thống kê để trống (ghi tay).")
+    End If
+    Dim st As TextStyle = KieuChuBang(oDrawDoc)
+    Dim cacTo As New List(Of Sheet)
+    Dim sh As Sheet = Nothing, l As LuoiBang = Nothing, sk As DrawingSketch = Nothing
+    Dim h As Integer = 0, i As Integer = 0
+    Try
+        Do
+            If sh Is Nothing Then
+                sh = TaoToBang(oDrawDoc, m, m_MauBK, KhungTenMach(oDrawDoc, "KM", cacTo.Count > 0, m))
+                DatTenSheet(sh, TenSheet(m.Doc, " KM") & If(cacTo.Count > 0, " (tờ " & (cacTo.Count + 1) & ")", ""))
+                DanhDauTo(sh, "KM")
+                cacTo.Add(sh)
+                l = DocLuoi(sh)
+                If l Is Nothing Then
+                    m_GhiChu.Add("KM " & m.Ten & ": khung tên không có lưới bảng, bảng để trống.")
+                    Exit Do
+                End If
+                sk = sh.Sketches.Add()
+                sk.Edit()
+                h = 0
+            End If
+            If ds Is Nothing OrElse i >= ds.Count Then Exit Do
+            Dim kh As List(Of String) = GopDong(sk, ds(i)(0).Split("|"c), RongCot(l, "kyhieu"), st)
+            Dim tn As List(Of String) = TachDong(sk, ds(i)(1), RongCot(l, "ten"), st)
+            Dim n As Integer = Math.Max(1, Math.Max(kh.Count, tn.Count))
+            If h + n > l.Hang.Count AndAlso h > 0 Then
+                sk.ExitEdit()
+                sk = Nothing
+                sh = Nothing
+                Continue Do
+            End If
+            For j As Integer = 0 To n - 1
+                If j < kh.Count Then GhiO(sk, l, h + j, "kyhieu", Esc(kh(j)), st)
+                If j < tn.Count Then GhiO(sk, l, h + j, "ten", Esc(tn(j)), st, False)
+            Next
+            GhiO(sk, l, h, "sl", ds(i)(2), st)
+            h += n
+            i += 1
+        Loop
+    Finally
+        If sk IsNot Nothing Then sk.ExitEdit()
+    End Try
+    For k As Integer = 0 To cacTo.Count - 1
+        DienKhungTen(cacTo(k), "", "", k + 1, cacTo.Count)
+    Next
+    m_SoToMach += cacTo.Count
+    Return If(cacTo.Count > 0, KhoCua(cacTo(0)), "")
+End Function
+
+' Sơ đồ nguyên lý (BS): mỗi ảnh 1 tờ A3 (ảnh dọc: A3 đứng), ảnh to nhất vừa phần trên khung tên
+Function TaoSoDo(oDrawDoc As DrawingDocument, m As ThongTinMach) As String
+    If m.Anh.Count = 0 Then
+        m_GhiChu.Add("BS " & m.Ten & ": không có ảnh sơ đồ nguyên lý, chưa tạo tờ sơ đồ.")
+        Return ""
+    End If
+    Dim cacTo As New List(Of Sheet)
+    For k As Integer = 0 To m.Anh.Count - 1
+        Dim sh As Sheet = TaoToMoi(oDrawDoc, m_MauBVL)
+        XoaHetGhiChu(sh)
+        Dim kt As Integer() = KichThuocAnh(m.Anh(k))
+        DoiKhoA3(sh, kt Is Nothing OrElse kt(0) >= kt(1))
+        DoiKhungTen(sh, KhungTenMach(oDrawDoc, "BS", k > 0, m))
+        Dim v As DrawingView = ThemHinhAn(sh, m.Doc)
+        If v IsNot Nothing Then
+            Try
+                v.Suppressed = True
+            Catch
+            End Try
+        End If
+        ChenAnh(oDrawDoc, sh, m.Anh(k), MaMach(m) & " tờ " & (k + 1))
+        DatTenSheet(sh, TenSheet(m.Doc, " BS") & If(m.Anh.Count > 1, " (tờ " & (k + 1) & ")", ""))
+        DanhDauTo(sh, "BS")
+        cacTo.Add(sh)
+    Next
+    For k As Integer = 0 To cacTo.Count - 1
+        DienKhungTen(cacTo(k), "", "", k + 1, cacTo.Count)
+    Next
+    m_SoToMach += cacTo.Count
+    Return KhoCua(cacTo(0))
+End Function
+
+' Ảnh đặt trong Sketched Symbol (Inventor 2021 không chèn được ảnh vào sketch của tờ): góc trên-trái ảnh
+' = điểm chèn ký hiệu; kích thước ảnh đặt trong định nghĩa ký hiệu, ký hiệu chèn tỷ lệ 1
+Sub ChenAnh(oDrawDoc As DrawingDocument, sh As Sheet, duongDan As String, ten As String)
+    Dim tg As TransientGeometry = ThisApplication.TransientGeometry
+    Try
+        Dim tenKH As String = TEN_KH_ANH & ten
+        Dim i As Integer = 1
+        Do While CoKyHieu(oDrawDoc, tenKH)
+            tenKH = TEN_KH_ANH & ten & " (" & i & ")"
+            i += 1
+        Loop
+        Dim def As SketchedSymbolDefinition = oDrawDoc.SketchedSymbolDefinitions.Add(tenKH)
+        Dim v As Double() = VungTrenKhungTen(sh)
+        Dim w As Double, h As Double
+        Dim sk As DrawingSketch = Nothing
+        def.Edit(sk)
+        Try
+            Dim img As SketchImage = sk.SketchImages.Add(duongDan, tg.CreatePoint2d(0, 0), MACH_ANH_LIEN_KET)
+            Dim r As Double = img.Width / img.Height
+            w = Math.Min(RongVung(v), CaoVung(v) * r)
+            h = w / r
+            img.Width = w
+            img.Height = h
+            def.ExitEdit(True)
+        Catch
+            def.ExitEdit(False)
+            Throw
+        End Try
+        sh.SketchedSymbols.Add(def, tg.CreatePoint2d((v(0) + v(2)) / 2 - w / 2, (v(1) + v(3)) / 2 + h / 2), 0, 1)
+    Catch ex As Exception
+        m_GhiChu.Add("Không chèn được ảnh " & System.IO.Path.GetFileName(duongDan) & " vào tờ " & TenGocSheet(sh) & ": " & ex.Message)
+    End Try
+End Sub
+
+Function CoKyHieu(oDrawDoc As DrawingDocument, ten As String) As Boolean
+    For Each d As SketchedSymbolDefinition In oDrawDoc.SketchedSymbolDefinitions
+        If d.Name = ten Then Return True
+    Next
+    Return False
+End Function
+
+' Tấm mạch: 3 tờ A3 ngang (mặt trên, mặt dưới, vị trí lỗ khoan)
+Function TaoTamMach(oDrawDoc As DrawingDocument, m As ThongTinMach) As String
+    Dim tam As TamMach = TimTamMach(m.Doc)
+    If tam.Occ Is Nothing AndAlso m.Doc.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject Then
+        m_GhiChu.Add("Tấm mạch " & m.Ten & ": không nhận ra tấm mạch trong cụm (vật mỏng nhất, lớn nhất), tờ lỗ khoan vẽ cả mạch.")
+    End If
+    Dim cacTo As New List(Of Sheet)
+    For k As Integer = 0 To 2
+        Dim sh As Sheet = TaoToMoi(oDrawDoc, If(m_MauBVCT, m_MauBVL))
+        XoaHetGhiChu(sh)
+        DoiKhoA3(sh, True)
+        DoiKhungTen(sh, KhungTenMach(oDrawDoc, "TM", k > 0, m))
+        ThemGhiChu(sh, If(k = 2, MACH_YCKT_LO, MACH_YCKT_TM))
+        Try
+            VeTamMach(sh, m, tam, k)
+        Catch ex As Exception
+            m_GhiChu.Add("Tấm mạch " & m.Ten & " tờ " & (k + 1) & ": " & ex.Message)
+        End Try
+        DatTenSheet(sh, m.PNTam & " - " & MACH_TEN_TAM & " " & m.Ten & " (tờ " & (k + 1) & ")")
+        DanhDauTo(sh, "TM")
+        cacTo.Add(sh)
+    Next
+    For k As Integer = 0 To cacTo.Count - 1
+        DienKhungTen(cacTo(k), "", "", k + 1, cacTo.Count)
+    Next
+    m_SoToMach += cacTo.Count
+    m_SoA3 += cacTo.Count
+    Return KhoCua(cacTo(0))
+End Function
+
+' 1 hình chiếu vuông góc tấm mạch (tờ 2 nhìn từ mặt dưới; tờ 3 ẩn linh kiện), cạnh dài nằm ngang, tỷ lệ chuẩn
+' lớn nhất vừa phần trên khung tên; nhãn gạch chân phía trên; kích thước bao; dấu tâm lỗ (tờ 3)
+Sub VeTamMach(sh As Sheet, m As ThongTinMach, tam As TamMach, k As Integer)
+    Dim tg As TransientGeometry = ThisApplication.TransientGeometry
+    ' vùng đặt hình: trong khung bản vẽ, trên khung tên và yêu cầu kỹ thuật; chừa MACH_CHO_KICH_THUOC bên trái,
+    ' bên dưới (kích thước bao) và phía trên (nhãn)
+    Dim bx1 As Double = 0, by1 As Double = 0, bx2 As Double = sh.Width, by2 As Double = sh.Height
+    Try
+        Dim bd As Box2d = sh.Border.RangeBox
+        bx1 = bd.MinPoint.X : by1 = bd.MinPoint.Y : bx2 = bd.MaxPoint.X : by2 = bd.MaxPoint.Y
+    Catch
+    End Try
+    Dim yDay As Double = by1
+    Try
+        yDay = Math.Max(yDay, sh.TitleBlock.RangeBox.MaxPoint.Y)
+    Catch
+    End Try
+    For Each n As GeneralNote In sh.DrawingNotes.GeneralNotes
+        Try
+            yDay = Math.Max(yDay, n.RangeBox.MaxPoint.Y)
+        Catch
+        End Try
+    Next
+    Dim cho As Double = MACH_CHO_KICH_THUOC / 10
+    Dim x1 As Double = bx1 + cho, y1 As Double = yDay + cho, x2 As Double = bx2 - 0.5, y2 As Double = by2 - cho
+    Dim tam0 As Point2d = tg.CreatePoint2d((x1 + x2) / 2, (y1 + y2) / 2)
+    Dim v As DrawingView = sh.DrawingViews.AddBaseView(m.Doc, tam0, 1, HuongTam(tam, k = 1), KIEU_HINH_CHIEU)
+    If k = 2 AndAlso tam.Occ IsNot Nothing Then
+        For Each occ As ComponentOccurrence In CType(m.Doc, AssemblyDocument).ComponentDefinition.Occurrences
+            If occ.Name = tam.Occ.Name Then Continue For
+            Try
+                v.SetVisibility(occ, False)
+            Catch
+            End Try
+        Next
+    End If
+    Dim a As Double = v.Width, b As Double = v.Height
+    If tam.Xoay < 0 Then tam.Xoay = If(b > a * 1.05, 1, 0)
+    If tam.Xoay = 1 Then
+        Try
+            v.Rotation = Math.PI / 2
+            a = v.Width
+            b = v.Height
+        Catch ex As Exception
+            m_GhiChu.Add("Tấm mạch " & m.Ten & ": không xoay được hình chiếu (" & ex.Message & ").")
+        End Try
+    End If
+    If tam.TyLe <= 0 Then tam.TyLe = ChonTyLe(Math.Min((x2 - x1) / a, (y2 - y1) / b))
+    DatTyLe(v, tam.TyLe)
+    v.Position = tam0
+    Try
+        v.ShowLabel = True
+        v.Label.FormattedText = GachChan(MACH_NHAN_TM(k))
+        v.Label.Position = tg.CreatePoint2d(v.Position.X, v.Position.Y + v.Height / 2 + MACH_NHAN_CACH / 10)
+    Catch
+    End Try
+    If MACH_KICH_THUOC_BAO Then KichThuocBao(sh, v, tam.Occ)
+    If k = 2 Then DauTamLo(sh, v, tam.Occ)
+End Sub
+
+' Hướng nhìn vuông góc tấm mạch từ phía có linh kiện (duoi: phía ngược lại)
+Function HuongTam(tam As TamMach, duoi As Boolean) As ViewOrientationTypeEnum
+    Dim tren As Boolean = (tam.Dau > 0) Xor duoi
+    Select Case tam.Truc
+        Case 0
+            Return If(tren, ViewOrientationTypeEnum.kRightViewOrientation, ViewOrientationTypeEnum.kLeftViewOrientation)
+        Case 1
+            Return If(tren, ViewOrientationTypeEnum.kTopViewOrientation, ViewOrientationTypeEnum.kBottomViewOrientation)
+        Case Else
+            Return If(tren, ViewOrientationTypeEnum.kFrontViewOrientation, ViewOrientationTypeEnum.kBackViewOrientation)
+    End Select
+End Function
+
+' Tấm mạch = linh kiện (hoặc body của file .ipt) mỏng (cạnh ngắn <= MACH_DAY_TAM_MAX và <= 1/4 cạnh giữa) có
+' diện tích lớn nhất; tên "Board..." (Altium) được ưu tiên. Pháp tuyến = cạnh ngắn; phía có linh kiện = phía có
+' nhiều tâm linh kiện hơn.
+Function TimTamMach(d As Document) As TamMach
+    Dim kq As New TamMach
+    Dim ung As New List(Of Object())     ' {ComponentOccurrence hoặc Nothing, Box, tên}
+    Try
+        If d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject Then
+            For Each occ As ComponentOccurrence In CType(d, AssemblyDocument).ComponentDefinition.Occurrences
+                If occ.Suppressed Then Continue For
+                ung.Add(New Object() {occ, occ.RangeBox, occ.Name})
+            Next
+        Else
+            For Each bd As SurfaceBody In CType(d, PartDocument).ComponentDefinition.SurfaceBodies
+                ung.Add(New Object() {Nothing, bd.RangeBox, bd.Name})
+            Next
+        End If
+    Catch
+    End Try
+    Dim tot As Integer = -1, dtMax As Double = 0
+    For i As Integer = 0 To ung.Count - 1
+        Dim kt As Double() = KichThuocHop(CType(ung(i)(1), Box))
+        Dim s As Double() = CType(kt.Clone(), Double())
+        Array.Sort(s)
+        If s(0) > MACH_DAY_TAM_MAX / 10 OrElse s(0) > 0.25 * s(1) Then Continue For
+        Dim dt As Double = s(1) * s(2)
+        If KhongDau(CStr(ung(i)(2))).ToLower().StartsWith("board") Then dt *= 10
+        If dt > dtMax Then
+            dtMax = dt
+            tot = i
+        End If
+    Next
+    Dim hop As Box
+    If tot < 0 Then
+        hop = If(d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject, CType(d, AssemblyDocument).ComponentDefinition.RangeBox, CType(d, PartDocument).ComponentDefinition.RangeBox)
+    Else
+        hop = CType(ung(tot)(1), Box)
+        kq.Occ = CType(ung(tot)(0), ComponentOccurrence)
+    End If
+    Dim kth As Double() = KichThuocHop(hop)
+    kq.Truc = Array.IndexOf(kth, Math.Min(kth(0), Math.Min(kth(1), kth(2))))
+    Dim giua As Double = (ToaDo(hop.MinPoint, kq.Truc) + ToaDo(hop.MaxPoint, kq.Truc)) / 2
+    Dim tong As Integer = 0
+    For i As Integer = 0 To ung.Count - 1
+        If i = tot Then Continue For
+        Dim b As Box = CType(ung(i)(1), Box)
+        Dim c As Double = (ToaDo(b.MinPoint, kq.Truc) + ToaDo(b.MaxPoint, kq.Truc)) / 2
+        tong += Math.Sign(c - giua)
+    Next
+    kq.Dau = If(tong >= 0, 1, -1)
+    Return kq
+End Function
+
+Function KichThuocHop(b As Box) As Double()
+    Return New Double() {b.MaxPoint.X - b.MinPoint.X, b.MaxPoint.Y - b.MinPoint.Y, b.MaxPoint.Z - b.MinPoint.Z}
+End Function
+
+Function ToaDo(p As Point, truc As Integer) As Double
+    Return If(truc = 0, p.X, If(truc = 1, p.Y, p.Z))
+End Function
+
+' Kích thước bao: giữa 2 cạnh thẳng đứng xa nhất và 2 cạnh nằm ngang xa nhất của tấm mạch trên hình chiếu
+Sub KichThuocBao(sh As Sheet, v As DrawingView, occ As ComponentOccurrence)
+    Dim tg As TransientGeometry = ThisApplication.TransientGeometry
+    Try
+        Dim trai As DrawingCurve = Nothing, phai As DrawingCurve = Nothing, duoi As DrawingCurve = Nothing, tren As DrawingCurve = Nothing
+        Dim xT As Double = Double.MaxValue, xP As Double = Double.MinValue, yD As Double = Double.MaxValue, yT As Double = Double.MinValue
+        Dim tron As DrawingCurve = Nothing, dkTron As Double = 0
+        For Each c As DrawingCurve In DuongCua(v, occ)
+            If c.CurveType = CurveTypeEnum.kCircleCurve Then
+                Dim dk As Double = DoDaiDuong(c)
+                If dk > dkTron Then
+                    dkTron = dk
+                    tron = c
+                End If
+            End If
+            If c.CurveType <> CurveTypeEnum.kLineSegmentCurve Then Continue For
+            Dim a As Point2d = c.StartPoint, b As Point2d = c.EndPoint
+            Dim dx As Double = Math.Abs(a.X - b.X), dy As Double = Math.Abs(a.Y - b.Y)
+            If dx < 0.001 AndAlso dy > 0.15 * v.Height Then
+                If a.X < xT Then
+                    xT = a.X
+                    trai = c
+                End If
+                If a.X > xP Then
+                    xP = a.X
+                    phai = c
+                End If
+            ElseIf dy < 0.001 AndAlso dx > 0.15 * v.Width Then
+                If a.Y < yD Then
+                    yD = a.Y
+                    duoi = c
+                End If
+                If a.Y > yT Then
+                    yT = a.Y
+                    tren = c
+                End If
+            End If
+        Next
+        Dim gd As GeneralDimensions = sh.DrawingDimensions.GeneralDimensions
+        Dim cach As Double = MACH_KT_CACH / 10
+        If trai IsNot Nothing AndAlso xP - xT > 0.01 Then
+            gd.AddLinear(tg.CreatePoint2d(v.Position.X, v.Position.Y - v.Height / 2 - cach), sh.CreateGeometryIntent(trai), sh.CreateGeometryIntent(phai), DimensionTypeEnum.kHorizontalDimensionType)
+        End If
+        If duoi IsNot Nothing AndAlso yT - yD > 0.01 Then
+            gd.AddLinear(tg.CreatePoint2d(v.Position.X - v.Width / 2 - cach, v.Position.Y), sh.CreateGeometryIntent(duoi), sh.CreateGeometryIntent(tren), DimensionTypeEnum.kVerticalDimensionType)
+        End If
+        ' tấm mạch tròn (không có cạnh thẳng): đường kính đường tròn lớn nhất, chiếm gần hết hình chiếu
+        If trai Is Nothing AndAlso duoi Is Nothing AndAlso tron IsNot Nothing AndAlso dkTron > 0.8 * Math.Min(v.Width, v.Height) Then
+            gd.AddDiameter(tg.CreatePoint2d(v.Position.X + v.Width / 2 + cach, v.Position.Y + v.Height / 2 + cach), sh.CreateGeometryIntent(tron))
+        End If
+    Catch ex As Exception
+        m_GhiChu.Add("Không ghi được kích thước bao trên tờ " & TenGocSheet(sh) & ": " & ex.Message)
+    End Try
+End Sub
+
+Function DuongCua(v As DrawingView, occ As ComponentOccurrence) As DrawingCurvesEnumerator
+    If occ Is Nothing Then Return v.DrawingCurves()
+    Return v.DrawingCurves(occ)
+End Function
+
+' Dấu tâm cho lỗ đường kính >= MACH_DAU_TAM_LO (lỗ bắt vít, lỗ chân linh kiện lớn)
+Sub DauTamLo(sh As Sheet, v As DrawingView, occ As ComponentOccurrence)
+    Dim n As Integer = 0
+    Try
+        For Each c As DrawingCurve In DuongCua(v, occ)
+            If c.CurveType <> CurveTypeEnum.kCircleCurve Then Continue For
+            Dim r As Double = BanKinh(c) / v.Scale
+            If r <= 0 OrElse 2 * r < MACH_DAU_TAM_LO / 10 Then Continue For
+            Try
+                sh.Centermarks.Add(sh.CreateGeometryIntent(c))
+                n += 1
+            Catch
+            End Try
+            If n >= 100 Then Exit For
+        Next
+    Catch ex As Exception
+        m_GhiChu.Add("Không đặt được dấu tâm lỗ trên tờ " & TenGocSheet(sh) & ": " & ex.Message)
+    End Try
+End Sub
+
+' Chú dẫn 1 (tấm mạch, vị trí 1 của bảng kê mạch) trên hình chiếu đứng của bản vẽ lắp mạch
+Sub ThemBalloonTam(sh As Sheet, d As Document, vD As DrawingView)
+    If vD Is Nothing OrElse d.DocumentType <> DocumentTypeEnum.kAssemblyDocumentObject Then Exit Sub
+    Try
+        Dim tam As TamMach = TimTamMach(d)
+        If tam.Occ Is Nothing Then Exit Sub
+        Dim dc As DrawingCurve = DuongDaiNhat(vD, tam.Occ)
+        If dc Is Nothing Then Exit Sub
+        Dim p As Point2d = Nothing
+        Try
+            p = dc.MidPoint
+        Catch
+        End Try
+        If p Is Nothing Then
+            ' đường tròn (tấm mạch tròn) không có điểm giữa: lấy điểm phải nhất
+            p = ThisApplication.TransientGeometry.CreatePoint2d(dc.CenterPoint.X + BanKinh(dc), dc.CenterPoint.Y)
+        End If
+        Dim pts As ObjectCollection = ThisApplication.TransientObjects.CreateObjectCollection()
+        pts.Add(ViTriBalloon(sh, vD, p, New List(Of Point2d)))
+        pts.Add(sh.CreateGeometryIntent(dc, p))
+        Dim b As Balloon = sh.Balloons.Add(pts, , PartsListLevelEnum.kStructured)
+        Try
+            b.BalloonValueSets.Item(1).OverrideValue = "1"
+        Catch
+        End Try
+    Catch ex As Exception
+        m_GhiChu.Add("Bản vẽ lắp " & TenGocSheet(sh) & ": không đặt được chú dẫn tấm mạch (" & ex.Message & ").")
+    End Try
+End Sub
+
+' Yêu cầu kỹ thuật bên trái khung tên, mép trên ngang mép trên khung tên; tự xuống dòng cho vừa
+Sub ThemGhiChu(sh As Sheet, noiDung As String)
+    If noiDung = "" Then Exit Sub
+    Try
+        Dim tg As TransientGeometry = ThisApplication.TransientGeometry
+        Dim tb As Box2d = sh.TitleBlock.RangeBox
+        Dim x1 As Double = 0.5, y0 As Double = 0
+        Try
+            x1 = sh.Border.RangeBox.MinPoint.X + 0.5
+            y0 = sh.Border.RangeBox.MinPoint.Y
+        Catch
+        End Try
+        Dim rong As Double = tb.MinPoint.X - 0.5 - x1
+        If rong < 5 Then
+            ' khung tên chiếm hết bề ngang (A4): đặt ngay trên khung tên
+            x1 = tb.MinPoint.X
+            rong = tb.MaxPoint.X - tb.MinPoint.X
+        End If
+        Dim st As TextStyle = Nothing
+        Try
+            st = CType(sh.Parent, DrawingDocument).StylesManager.ActiveStandardStyle.ActiveObjectDefaults.GeneralNoteStyle
+        Catch
+        End Try
+        Dim dong As New List(Of String)
+        Dim sk As DrawingSketch = sh.Sketches.Add()
+        sk.Edit()
+        Try
+            For Each y As String In noiDung.Replace(vbCr, "").Split(vbLf.ToCharArray())
+                dong.AddRange(TachDong(sk, y, rong, st))
+            Next
+        Finally
+            sk.ExitEdit()
+            sk.Delete()
+        End Try
+        Dim ft As String = ""
+        For Each s As String In dong
+            ft &= If(ft = "", "", "<Br/>") & Esc(s)
+        Next
+        Dim gn As GeneralNote = sh.DrawingNotes.GeneralNotes.AddFitted(tg.CreatePoint2d(x1, tb.MaxPoint.Y), ft)
+        Try
+            gn.HorizontalJustification = HorizontalTextAlignmentEnum.kAlignTextLeft
+        Catch
+        End Try
+        ' dời cho góc trên-trái đúng chỗ; A4 thì lên trên khung tên; khung tên thấp (tờ sau) thì đẩy lên cho
+        ' ghi chú không lọt xuống dưới khung bản vẽ
+        Dim rb As Box2d = gn.RangeBox
+        Dim cao As Double = rb.MaxPoint.Y - rb.MinPoint.Y
+        Dim yTren As Double = If(rong = tb.MaxPoint.X - tb.MinPoint.X, tb.MaxPoint.Y + 0.5 + cao, Math.Max(tb.MaxPoint.Y, y0 + 0.5 + cao))
+        gn.Position = tg.CreatePoint2d(gn.Position.X + x1 - rb.MinPoint.X, gn.Position.Y + yTren - rb.MaxPoint.Y)
+    Catch ex As Exception
+        m_GhiChu.Add("Không ghi được yêu cầu kỹ thuật trên tờ " & TenGocSheet(sh) & ": " & ex.Message)
+    End Try
+End Sub
+
+' Tờ mạch (BK, KM, BS, tấm mạch): xóa ghi chú, ký hiệu nhám, ký hiệu vẽ (sketched symbol) chép theo sheet mẫu
+Sub XoaHetGhiChu(sh As Sheet)
+    Do While sh.DrawingNotes.GeneralNotes.Count > 0
+        sh.DrawingNotes.GeneralNotes.Item(1).Delete()
+    Loop
+    For i As Integer = sh.SurfaceTextureSymbols.Count To 1 Step -1
+        Try
+            sh.SurfaceTextureSymbols.Item(i).Delete()
+        Catch
+        End Try
+    Next
+    For i As Integer = sh.SketchedSymbols.Count To 1 Step -1
+        Try
+            sh.SketchedSymbols.Item(i).Delete()
+        Catch
+        End Try
+    Next
+End Sub
+
+' Đánh dấu loại tờ (BK, BL, KM, BS, TM của mạch) để lần cập nhật nhận ra
+Sub DanhDauTo(sh As Sheet, loai As String)
+    Try
+        Dim a As AttributeSet
+        Try
+            a = sh.AttributeSets.Item("STV")
+        Catch
+            a = sh.AttributeSets.Add("STV")
+        End Try
+        Try
+            a.Item("Loai").Value = loai
+        Catch
+            a.Add("Loai", ValueTypeEnum.kStringType, loai)
+        End Try
+    Catch
+    End Try
+End Sub
+
+Function LoaiTo(sh As Sheet) As String
+    Try
+        Return CStr(sh.AttributeSets.Item("STV").Item("Loai").Value)
+    Catch
+        Return ""
+    End Try
+End Function
+
+' Mạch đã có tờ bảng kê / KM / BS / tấm mạch (xuất bằng bản 1.2)
+Function CoToMach(ds As List(Of Sheet)) As Boolean
+    For Each sh As Sheet In ds
+        Select Case LoaiTo(sh)
+            Case "BK", "KM", "BS", "TM"
+                Return True
+        End Select
+    Next
+    Return False
+End Function
+
+' Tờ bản vẽ lắp trong các tờ của 1 mạch
+Function ToChinhMach(ds As List(Of Sheet)) As Sheet
+    For Each sh As Sheet In ds
+        If LoaiTo(sh) = "BL" Then Return sh
+    Next
+    For Each sh As Sheet In ds
+        If LoaiTo(sh) = "" Then Return sh
+    Next
+    Return ds(0)
+End Function
+
+Function KieuChuBang(oDrawDoc As DrawingDocument) As TextStyle
+    Try
+        Return oDrawDoc.StylesManager.ActiveStandardStyle.ActiveObjectDefaults.PartsListStyle.DataTextStyle
+    Catch
+        Return Nothing
+    End Try
+End Function
+
+' Lưới bảng vẽ sẵn trong khung tên của tờ: cột theo các đường dọc cắt hàng tiêu đề (Ký hiệu, Tên gọi...);
+' dòng = khoảng giữa 2 đường ngang cắt cả bảng (cao <= 12 mm, đường dọc cột Ký hiệu đi qua), dưới hàng tiêu đề
+Function DocLuoi(sh As Sheet) As LuoiBang
+    Try
+        Dim tb As TitleBlock = sh.TitleBlock
+        If tb Is Nothing Then Return Nothing
+        Dim sk As DrawingSketch = tb.Definition.Sketch
+        Dim ox As Double = tb.Position.X, oy As Double = tb.Position.Y
+        Dim yMax As Double = Double.MinValue
+        For Each b As Inventor.TextBox In sk.TextBoxes
+            yMax = Math.Max(yMax, b.Origin.Y)
+        Next
+        Dim tieuDe As New Dictionary(Of String, Double)
+        Dim yTD As Double = Double.MaxValue
+        For Each b As Inventor.TextBox In sk.TextBoxes
+            If b.Origin.Y < yMax - 1 Then Continue For
+            Dim t As String = KhongDau(b.Text).ToLower().Replace(vbCr, " ").Replace(vbLf, " ")
+            Dim k As String = ""
+            If t.Contains(BK_COT_KHO) Then
+                k = "kho"
+            ElseIf t.Contains(BK_COT_VI_TRI) Then
+                k = "vitri"
+            ElseIf t.Contains(BK_COT_KY_HIEU) Then
+                k = "kyhieu"
+            ElseIf t.Contains(BK_COT_TEN) Then
+                k = "ten"
+            ElseIf t.Contains(BK_COT_SO_LUONG) Then
+                k = "sl"
+            ElseIf t.Contains("chu") Then
+                k = "chuthich"
+            End If
+            If k = "" OrElse tieuDe.ContainsKey(k) Then Continue For
+            tieuDe(k) = b.Origin.X
+            yTD = Math.Min(yTD, b.Origin.Y)
+        Next
+        If Not tieuDe.ContainsKey("kyhieu") OrElse Not tieuDe.ContainsKey("ten") Then Return Nothing
+        Dim doc As New List(Of Double()), ngang As New List(Of Double())
+        For Each ln As SketchLine In sk.SketchLines
+            Dim a As Point2d = ln.StartSketchPoint.Geometry, c As Point2d = ln.EndSketchPoint.Geometry
+            If Math.Abs(a.X - c.X) < 0.001 Then doc.Add(New Double() {a.X, Math.Min(a.Y, c.Y), Math.Max(a.Y, c.Y)})
+            If Math.Abs(a.Y - c.Y) < 0.001 Then ngang.Add(New Double() {a.Y, Math.Min(a.X, c.X), Math.Max(a.X, c.X)})
+        Next
+        Dim xs As New List(Of Double)
+        For Each v As Double() In doc
+            If v(1) <= yTD AndAlso v(2) >= yTD AndAlso Not xs.Exists(Function(x As Double) Math.Abs(x - v(0)) < 0.01) Then xs.Add(v(0))
+        Next
+        xs.Sort()
+        If xs.Count < 3 Then Return Nothing
+        Dim l As New LuoiBang
+        For Each kv As KeyValuePair(Of String, Double) In tieuDe
+            For i As Integer = 0 To xs.Count - 2
+                If kv.Value > xs(i) AndAlso kv.Value < xs(i + 1) Then l.Cot(kv.Key) = i
+            Next
+        Next
+        If Not l.Cot.ContainsKey("kyhieu") OrElse Not l.Cot.ContainsKey("ten") Then Return Nothing
+        ' đường ngang cắt cả bảng, dưới hàng tiêu đề, từ trên xuống
+        Dim ys As New List(Of Double)
+        For Each h As Double() In ngang
+            If h(1) <= xs(0) + 0.01 AndAlso h(2) >= xs(xs.Count - 1) - 0.01 AndAlso h(0) < yTD AndAlso Not ys.Exists(Function(y As Double) Math.Abs(y - h(0)) < 0.01) Then ys.Add(h(0))
+        Next
+        ys.Sort()
+        ys.Reverse()
+        Dim xKH As Double = xs(l.Cot("kyhieu"))
+        For i As Integer = 0 To ys.Count - 2
+            Dim yT As Double = ys(i), yD As Double = ys(i + 1)
+            If yT - yD > 1.2 Then
+                If l.Hang.Count > 0 Then Exit For
+                Continue For
+            End If
+            Dim yG As Double = (yT + yD) / 2
+            If Not doc.Exists(Function(v As Double()) Math.Abs(v(0) - xKH) < 0.01 AndAlso v(1) <= yG AndAlso v(2) >= yG) Then
+                If l.Hang.Count > 0 Then Exit For
+                Continue For
+            End If
+            l.Hang.Add(New Double() {yT + oy, yD + oy})
+        Next
+        For Each x As Double In xs
+            l.X.Add(x + ox)
+        Next
+        If l.Hang.Count = 0 Then Return Nothing
+        Return l
+    Catch
+        Return Nothing
+    End Try
+End Function
+
+Function RongCot(l As LuoiBang, cot As String) As Double
+    If Not l.Cot.ContainsKey(cot) Then Return 0
+    Return l.X(l.Cot(cot) + 1) - l.X(l.Cot(cot)) - 2 * BK_LE_CHU / 10
+End Function
+
+' Ghi chữ (formatted text) vào ô (dòng hang, cột cot) của lưới: giữa ô, hoặc canh trái (giua = False)
+Sub GhiO(sk As DrawingSketch, l As LuoiBang, hang As Integer, cot As String, ft As String, st As TextStyle, Optional giua As Boolean = True)
+    If ft Is Nothing OrElse ft = "" OrElse hang >= l.Hang.Count OrElse Not l.Cot.ContainsKey(cot) Then Exit Sub
+    Dim i As Integer = l.Cot(cot)
+    Dim y As Double = (l.Hang(hang)(0) + l.Hang(hang)(1)) / 2
+    Dim x As Double = If(giua, (l.X(i) + l.X(i + 1)) / 2, l.X(i) + BK_LE_CHU / 10)
+    Dim t As Inventor.TextBox = sk.TextBoxes.AddFitted(ThisApplication.TransientGeometry.CreatePoint2d(x, y), ft)
+    If st IsNot Nothing Then t.Style = st
+    t.VerticalJustification = VerticalTextAlignmentEnum.kAlignTextMiddle
+    t.HorizontalJustification = If(giua, HorizontalTextAlignmentEnum.kAlignTextCenter, HorizontalTextAlignmentEnum.kAlignTextLeft)
+End Sub
+
+' Ghép các ký hiệu ("C3–C5", "C7"...) bằng dấu phẩy thành các dòng vừa bề rộng
+Function GopDong(sk As DrawingSketch, phan As String(), rong As Double, st As TextStyle) As List(Of String)
+    Dim kq As New List(Of String)
+    Dim cur As String = ""
+    For i As Integer = 0 To phan.Length - 1
+        Dim t As String = phan(i) & If(i < phan.Length - 1, ",", "")
+        Dim thu As String = If(cur = "", t, cur & " " & t)
+        If cur <> "" AndAlso DoRongChu(sk, Esc(thu), st) > rong Then
+            kq.Add(cur)
+            cur = t
+        Else
+            cur = thu
+        End If
+    Next
+    If cur <> "" Then kq.Add(cur)
+    Return kq
+End Function
+
+
+
+' =====================================================================
+'  BOM ALTIUM -> DÒNG BẢNG THỐNG KÊ LINH KIỆN
+' =====================================================================
+' Mỗi dòng: {ký hiệu đã gộp, nối bằng "|"; tên gọi tiếng Việt; số lượng}, xếp theo ký hiệu đầu tiên.
+' xem: linh kiện cần kiểm tra lại tên (BOM không đủ thông tin).
+Function DongThongKe(duongDan As String, xem As List(Of String)) As List(Of String())
+    Dim bang As List(Of List(Of String)) = DocBangTinh(duongDan)
+    Dim h As Integer = -1
+    For i As Integer = 0 To bang.Count - 1
+        If bang(i).Exists(Function(c As String) KhongDau(c).Trim().ToLower() = "designator") Then
+            h = i
+            Exit For
+        End If
+    Next
+    If h < 0 Then Throw New Exception("không có cột Designator")
+    Dim td As List(Of String) = bang(h)
+    Dim cDs As Integer = CotTen(td, "designator"), cSl As Integer = CotTen(td, "quantity", "qty")
+    Dim cGt As Integer = CotTen(td, "comment", "name", "value"), cFp As Integer = CotTen(td, "footprint"), cMt As Integer = CotTen(td, "description")
+    Dim muc As New List(Of Object())     ' {ký hiệu (List), giá trị, footprint, mô tả, số lượng}
+    For i As Integer = h + 1 To bang.Count - 1
+        Dim r As List(Of String) = bang(i)
+        Dim ds As New List(Of String)
+        For Each s As String In GiaTriCot(r, cDs).Split(","c)
+            If s.Trim() <> "" Then ds.Add(s.Trim())
+        Next
+        If ds.Count = 0 Then Continue For
+        ds.Sort(AddressOf SoSanhKyHieu)
+        Dim sl As Integer
+        If Not Integer.TryParse(GiaTriCot(r, cSl), sl) Then sl = ds.Count
+        muc.Add(New Object() {ds, GiaTriCot(r, cGt), GiaTriCot(r, cFp), GiaTriCot(r, cMt), sl})
+    Next
+    muc.Sort(Function(a As Object(), b As Object()) SoSanhKyHieu(CType(a(0), List(Of String))(0), CType(b(0), List(Of String))(0)))
+    Dim kq As New List(Of String())
+    For Each mc As Object() In muc
+        Dim ds As List(Of String) = CType(mc(0), List(Of String))
+        Dim can As Boolean = False
+        Dim ten As String = TenLinhKien(ds(0), CStr(mc(1)), CStr(mc(2)), CStr(mc(3)), can)
+        If can Then xem.Add(ds(0) & " (" & ten & ")")
+        kq.Add(New String() {String.Join("|", GomKyHieu(ds)), ten, CStr(mc(4))})
+    Next
+    Return kq
+End Function
+
+Function CotTen(td As List(Of String), ParamArray ten As String()) As Integer
+    For Each t As String In ten
+        For i As Integer = 0 To td.Count - 1
+            If KhongDau(td(i)).Trim().ToLower() = t Then Return i
+        Next
+    Next
+    Return -1
+End Function
+
+Function GiaTriCot(r As List(Of String), c As Integer) As String
+    If c < 0 OrElse c >= r.Count OrElse r(c) Is Nothing Then Return ""
+    Return r(c).Trim()
+End Function
+
+' "C12" -> ("C", 12)
+Function TachKyHieu(s As String, ByRef so As Integer) As String
+    Dim m As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(s, "^([A-Za-z_]+)(\d*)$")
+    so = 0
+    If Not m.Success Then Return s.ToUpper()
+    If m.Groups(2).Value <> "" Then so = CInt(m.Groups(2).Value)
+    Return m.Groups(1).Value.ToUpper()
+End Function
+
+Function SoSanhKyHieu(a As String, b As String) As Integer
+    Dim na As Integer, nb As Integer
+    Dim c As Integer = String.CompareOrdinal(TachKyHieu(a, na), TachKyHieu(b, nb))
+    If c <> 0 Then Return c
+    Return na.CompareTo(nb)
+End Function
+
+' C3, C4, C5, C7 -> "C3–C5", "C7" (3 số liền trở lên mới gộp)
+Function GomKyHieu(ds As List(Of String)) As List(Of String)
+    Dim kq As New List(Of String)
+    Dim i As Integer = 0
+    Do While i < ds.Count
+        Dim n0 As Integer
+        Dim p0 As String = TachKyHieu(ds(i), n0)
+        Dim j As Integer = i
+        Do While j + 1 < ds.Count AndAlso n0 > 0
+            Dim n1 As Integer, n2 As Integer
+            Dim p1 As String = TachKyHieu(ds(j + 1), n1)
+            TachKyHieu(ds(j), n2)
+            If p1 <> p0 OrElse n1 <> n2 + 1 Then Exit Do
+            j += 1
+        Loop
+        If j - i >= 2 Then
+            kq.Add(ds(i) & "–" & ds(j))
+        Else
+            For k As Integer = i To j
+                kq.Add(ds(k))
+            Next
+        End If
+        i = j + 1
+    Loop
+    Return kq
+End Function
+
+' Tên gọi tiếng Việt theo tiền tố ký hiệu + giá trị (Comment / Name) + vỏ (footprint); canXem: đoán, cần xem lại
+Function TenLinhKien(kh As String, gt As String, fp As String, mt As String, ByRef canXem As Boolean) As String
+    canXem = False
+    Dim so As Integer
+    Dim p As String = TachKyHieu(kh, so)
+    Dim mv As System.Text.RegularExpressions.Match = System.Text.RegularExpressions.Regex.Match(fp, "(0402|0603|0805|1206|1210|2512)")
+    Dim vo As String = If(mv.Success, " " & mv.Value, "")
+    Dim g As String = gt.ToLower()
+    Dim m As System.Text.RegularExpressions.Match
+    If p = "R" Then Return "Điện trở " & gt & vo
+    If p = "C" Then
+        If g.Contains("pol") Then
+            canXem = True
+            Return "Tụ hóa"
+        End If
+        Return "Tụ điện " & gt & vo
+    End If
+    If p = "LED" OrElse p = "RED" OrElse g.Contains("led") OrElse g.EndsWith(" red") Then Return ("Đèn LED " & gt).Replace("0805 Red", "đỏ 0805")
+    If p = "D" Then Return "Điốt " & gt
+    If p = "Q" Then Return "Transistor trường " & gt
+    If p = "L" Then Return If(g.Contains("photo"), "Quang trở", "Cuộn cảm " & gt)
+    If p = "F" Then Return "Cầu chì tự phục hồi " & gt
+    If p = "O" OrElse p = "Y" OrElse p = "X" Then Return "Thạch anh " & gt
+    If p = "BZ" Then Return "Còi " & gt
+    If p = "BT" Then Return If(mt.Contains("6x6x7"), "Nút bấm 6x6x7mm", "Nút bấm " & gt)
+    If p = "IR" Then Return "Mắt thu hồng ngoại " & gt
+    If p = "AT" Then Return "Đầu nối ăng ten " & gt
+    If p = "E" OrElse g.StartsWith("e22") Then Return "Mô đun LoRa " & gt
+    If g = "battery" Then
+        canXem = True
+        Return "Pin"
+    End If
+    If g.StartsWith("neo-") Then Return "Mô đun GPS " & gt
+    If g.StartsWith("hc1") Then
+        canXem = True
+        Return "Mô đun " & gt
+    End If
+    If g.Contains("tft") Then Return "Màn hình " & gt
+    If g.Contains("microsd") Then Return "Khe thẻ MicroSD"
+    If p = "U" OrElse p = "B" OrElse p = "IC" Then Return "Vi mạch " & gt
+    ' đầu nối: H, T, USB, IN, P, J...
+    m = System.Text.RegularExpressions.Regex.Match(g, "header\s*(\d+)")
+    If m.Success Then Return "Đầu nối " & m.Groups(1).Value & " chân"
+    m = System.Text.RegularExpressions.Regex.Match(g, "zh1\.5mm\s*(\d+)p")
+    If m.Success Then Return "Đầu nối ZH1.5mm " & m.Groups(1).Value & " chân"
+    If (g & fp.ToLower()).Contains("xt30") Then Return "Giắc nguồn XT30"
+    canXem = True
+    If gt = "" Then Return If(mt <> "", mt, "Đầu nối")
+    Return "Đầu nối " & gt
+End Function
+
+' Bảng tính: .csv hoặc .xlsx (đọc thẳng file zip, không cần Excel); trang đầu tiên, mỗi dòng 1 danh sách ô
+Function DocBangTinh(duongDan As String) As List(Of List(Of String))
+    Dim kq As New List(Of List(Of String))
+    If System.IO.Path.GetExtension(duongDan).ToLower() = ".csv" Then
+        For Each dong As String In System.IO.File.ReadAllLines(duongDan, System.Text.Encoding.UTF8)
+            kq.Add(TachCSV(dong))
+        Next
+        Return kq
+    End If
+    Using z As System.IO.Compression.ZipArchive = System.IO.Compression.ZipFile.OpenRead(duongDan)
+        Dim chung As New List(Of String)
+        Dim e As System.IO.Compression.ZipArchiveEntry = z.GetEntry("xl/sharedStrings.xml")
+        If e IsNot Nothing Then
+            Dim x As New System.Xml.XmlDocument
+            Using s As System.IO.Stream = e.Open()
+                x.Load(s)
+            End Using
+            For Each si As System.Xml.XmlNode In x.GetElementsByTagName("si")
+                chung.Add(si.InnerText)
+            Next
+        End If
+        Dim ws As System.IO.Compression.ZipArchiveEntry = z.GetEntry("xl/worksheets/sheet1.xml")
+        If ws Is Nothing Then
+            For Each en As System.IO.Compression.ZipArchiveEntry In z.Entries
+                If en.FullName.StartsWith("xl/worksheets/") AndAlso en.FullName.EndsWith(".xml") Then
+                    ws = en
+                    Exit For
+                End If
+            Next
+        End If
+        If ws Is Nothing Then Return kq
+        Dim xs As New System.Xml.XmlDocument
+        Using s As System.IO.Stream = ws.Open()
+            xs.Load(s)
+        End Using
+        For Each r As System.Xml.XmlNode In xs.GetElementsByTagName("row")
+            Dim dong As New List(Of String)
+            For Each c As System.Xml.XmlNode In r.ChildNodes
+                If c.LocalName <> "c" Then Continue For
+                Dim cot As Integer = dong.Count
+                If c.Attributes("r") IsNot Nothing Then cot = CotExcel(c.Attributes("r").Value)
+                Dim kieu As String = If(c.Attributes("t") Is Nothing, "", c.Attributes("t").Value)
+                Dim v As String = ""
+                If kieu = "inlineStr" Then
+                    v = c.InnerText
+                Else
+                    For Each n As System.Xml.XmlNode In c.ChildNodes
+                        If n.LocalName = "v" Then v = n.InnerText
+                    Next
+                    If kieu = "s" AndAlso v <> "" Then v = chung(CInt(v))
+                End If
+                Do While dong.Count <= cot
+                    dong.Add("")
+                Loop
+                dong(cot) = v
+            Next
+            kq.Add(dong)
+        Next
+    End Using
+    Return kq
+End Function
+
+' "AB12" -> 27
+Function CotExcel(ref As String) As Integer
+    Dim n As Integer = 0
+    For Each ch As Char In ref
+        If Not Char.IsLetter(ch) Then Exit For
+        n = n * 26 + (AscW(Char.ToUpper(ch)) - 64)
+    Next
+    Return n - 1
+End Function
+
+Function TachCSV(dong As String) As List(Of String)
+    Dim kq As New List(Of String)
+    Dim cur As New System.Text.StringBuilder
+    Dim trongNhay As Boolean = False
+    For i As Integer = 0 To dong.Length - 1
+        Dim ch As Char = dong(i)
+        If ch = """"c Then
+            If trongNhay AndAlso i + 1 < dong.Length AndAlso dong(i + 1) = """"c Then
+                cur.Append(""""c)
+                i += 1
+            Else
+                trongNhay = Not trongNhay
+            End If
+        ElseIf ch = ","c AndAlso Not trongNhay Then
+            kq.Add(cur.ToString())
+            cur.Clear()
+        Else
+            cur.Append(ch)
+        End If
+    Next
+    kq.Add(cur.ToString())
+    Return kq
+End Function
 
 
 
