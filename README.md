@@ -26,6 +26,7 @@
   <a href="#-quy-trình-làm-việc">Quy trình làm việc</a> •
   <a href="#-yêu-cầu-bắt-buộc-trước-khi-chạy-rule">Yêu cầu</a> •
   <a href="#-chuẩn-bị-mô-hình">Chuẩn bị mô hình</a> •
+  <a href="#-mã-hiệu-theo-thông-tư-05">Mã hiệu TT05</a> •
   <a href="#-tập-bản-vẽ-đầu-ra">Kết quả</a> •
   <a href="#-bước-2--hoàn-thiện-bằng-inventor-automation-skill">Bước 2: Skill</a> •
   <a href="#-xử-lý-sự-cố">Xử lý sự cố</a>
@@ -104,10 +105,10 @@ flowchart LR
 | :---: | :--- | :--- | :--- |
 | **0** | Cài rule (một lần): **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb` (và `Ma_Hieu_TT05.iLogicVb`). Kiểm tra `TEMPLATE_CHUAN` trỏ đúng template chuẩn ([`Template/STV-Inventor 2021.idw`](Template/README.md)) | Kỹ sư | Rule có trong iLogic Browser |
 | **1** | Tổ chức thư mục dự án theo [`Mau_du_an/`](Mau_du_an/README.md): `.iam` tổng ở gốc, cụm trong `Cum\`, mạch điện tử trong `PCB\Mach <mã>\` (BOM, ảnh sơ đồ, mô hình). Thư mục dự án nằm trong workspace của Project (`.ipj`) | Kỹ sư | Không có file *missing* |
-| **2** | **Đánh Part Number đầy đủ** cho file lắp tổng và mọi cụm, chi tiết, mạch: chạy rule `Ma_Hieu_TT05` để cấp mã theo Thông tư 05, hoặc điền tay — xem [Mã hiệu theo Thông tư 05](#-mã-hiệu-theo-thông-tư-05) | Kỹ sư / rule | BOM đúng phân cấp |
+| **2** | **Đánh Part Number theo Thông tư 05** cho file lắp tổng và mọi cụm, chi tiết, mạch: mở `.iam` tổng → chạy `Ma_Hieu_TT05` (hỏi mã ngành, ký hiệu sản phẩm lần đầu) → xem hộp tóm tắt → **Yes** → **Save All**. Hoặc điền tay theo [Yêu cầu mới về Part Number](#yêu-cầu-mới-về-part-number) | Kỹ sư / rule | Mã đúng phân cấp, báo cáo `Ma hieu TT05.txt` |
 | **3** | **Điền iProperties**: Comments, Description, Subject, Project (mọi file có bản vẽ), Material (chi tiết `.ipt`) | Kỹ sư | Khung tên, bảng kê đầy đủ |
 | **4** | Mở **file `.iam` tổng** → chuột phải `Creat_Drawing_STV` → **Run Rule** | Rule | Kiểm tra PN tổng, iProperties |
-| **5** | Hộp **xác nhận**: số cụm, chi tiết, mạch, nơi lưu và **cảnh báo file thiếu iProperties** — thiếu thì bấm **No**, điền đủ rồi chạy lại | Kỹ sư | |
+| **5** | Hộp **xác nhận**: số cụm, chi tiết, mạch, nơi lưu, **cảnh báo file thiếu iProperties** và **mã hiệu chưa đúng Thông tư 05** — có cảnh báo thì bấm **No**, sửa rồi chạy lại | Kỹ sư | |
 | **6** | Hộp **khung tên**: tên người, ngày, đơn vị, dấu (lần sau tự điền lại) → hộp **mạch điện tử**: xác nhận file BOM, ảnh sơ đồ | Kỹ sư | |
 | **7** | Rule tạo tập bản vẽ, đọc **báo cáo** cuối (lỗi, linh kiện cần xem tên, Balloon cần đặt tay) | Rule | `2D\<PN tổng>.idw` |
 | **8** | Ghi kích thước, dung sai, nhám, YCKT — [Bước 2](#-bước-2--hoàn-thiện-bằng-inventor-automation-skill) | Kỹ sư / AI agent | Bản vẽ hoàn chỉnh |
@@ -120,13 +121,15 @@ Hướng dẫn chi tiết từng bước: [**docs/HUONG_DAN_SU_DUNG.md**](docs/H
 ## ✅ Yêu cầu bắt buộc trước khi chạy rule
 
 > [!IMPORTANT]
-> **File lắp tổng phải có Part Number đầy đủ** (đuôi `.00`, ví dụ `AA.TB-MP-HLCTĐK.00.00.00.00`, `AA` là mã ngành theo Phụ lục III Thông tư 05) trước khi chạy rule. Thiếu hoặc sai đuôi, rule **dừng ngay** và báo cần điền. Part Number tổng là ký hiệu của bảng kê, bản vẽ lắp tổng và tên file xuất `2D\<PN tổng>.idw`.
+> **File lắp tổng phải có Part Number đầy đủ** (đuôi `.00`, ví dụ `15.TB-MP-HLCTĐK.00.00.00.00`) trước khi chạy rule. Thiếu hoặc sai đuôi, rule **dừng ngay** và báo cần điền. Part Number tổng là ký hiệu của bảng kê, bản vẽ lắp tổng và tên file xuất `2D\<PN tổng>.idw`.
+>
+> **Part Number của mọi file theo Thông tư 05/2026/TT-BQP**: `AA.B__B.XX.XX.YY.ZZ` — mã ngành Phụ lục III, ký hiệu sản phẩm, số hiệu tổ hợp / đơn vị lắp / chi tiết; mọi file cùng mã ngành, ký hiệu, số nhóm với file lắp tổng. Đủ 13 yêu cầu ở [Yêu cầu mới về Part Number](#yêu-cầu-mới-về-part-number). Chạy rule `Ma_Hieu_TT05` để cấp và kiểm tra mã; mã sai chỉ bị cảnh báo khi xuất (không dừng).
 
 Mọi file sẽ có bản vẽ (file lắp tổng, cụm, chi tiết, mạch) phải điền **đầy đủ** các iProperty sau. Rule kiểm tra trước khi xuất: file nào thiếu được liệt kê trong hộp xác nhận (và báo cáo cuối) — ô tương ứng trên bản vẽ sẽ để trống nếu vẫn chạy tiếp.
 
 | iProperty | Thẻ (*iProperties*) | Lắp tổng / cụm `.iam` | Chi tiết `.ipt` | Mạch | Hiện ở đâu trên bản vẽ |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Part Number** | Project | ✅ đuôi `.00` | ✅ | ✅ đuôi `.00` | Ký hiệu (khung tên, cột Ký hiệu bảng kê), tên tờ; quyết định loại bản vẽ |
+| **Part Number** | Project | ✅ mã TT05, đuôi `.00` | ✅ mã TT05, không đuôi `.00` | ✅ mã TT05, đuôi `.00` | Ký hiệu (khung tên, cột Ký hiệu bảng kê), tên tờ; quyết định loại bản vẽ |
 | **Comments** | Summary | ✅ | ✅ | ✅ bắt đầu *Mạch* | Tên gọi (cột Tên gọi bảng kê), tên tờ; nhận diện mạch |
 | **Description** | Project | ✅ | ✅ | ✅ | Tên gọi dự phòng khi Comments trống; ô mô tả của khung tên (tùy template) |
 | **Subject** | Summary | ✅ | ✅ | ✅ | **Ô tên lớn của khung tên**; dòng *TÀI LIỆU* của bảng kê |
@@ -137,7 +140,7 @@ Ví dụ cho một cụm:
 
 | iProperty | Giá trị |
 | :--- | :--- |
-| Part Number | `AA.TB-MP-HLCTĐK.01.02.00.00` |
+| Part Number | `15.TB-MP-HLCTĐK.01.02.00.00` |
 | Comments | `Hộp điều khiển trung gian` |
 | Description | `Hộp điều khiển trung gian` |
 | Subject | `HỘP ĐIỀU KHIỂN TRUNG GIAN` |
@@ -149,6 +152,7 @@ Ví dụ cho một cụm:
 Kiểm tra thêm:
 
 - [ ] Project (`.ipj`) có workspace chứa thư mục dự án; mở `.iam` tổng không có file *missing*.
+- [ ] Chạy `Ma_Hieu_TT05`: **0 lỗi**, không còn file chưa có mã (báo cáo `Ma hieu TT05.txt`); mã đã ghi đã **Save All**.
 - [ ] Chi tiết mua: BOM Structure = **Purchased** hoặc để trống Part Number (không cần các iProperty khác).
 - [ ] Mỗi mạch có thư mục `PCB\Mach <mã>\` (BOM, ảnh sơ đồ) — xem [Mạch điện tử](#-mạch-điện-tử).
 - [ ] `TEMPLATE_CHUAN` trỏ tới file template có thật.
@@ -185,9 +189,9 @@ Ví dụ:
 | Part Number | Loại file | Kết quả |
 | :--- | :---: | :--- |
 | `06.TB-CNLCT.00.00.00` | `.iam` (đang mở) | Cụm tổng: luôn có BK + BL |
-| `06.TB-CNLCT.01.00.00` | `.iam` | Đơn vị lắp: BK + BL, rồi xét các chi tiết bên trong |
+| `06.TB-CNLCT.01.00.00` | `.iam` | Cụm con (nhóm *ĐƠN VỊ LẮP* của bảng kê): BK + BL, rồi xét các chi tiết bên trong |
 | `06.TB-CNLCT.00.00.01` | `.ipt` | Bản vẽ chi tiết |
-| `06.TB-CNLCT.00.00.13` | `.ipt` Content Center | Sản phẩm mua, không xuất 2D |
+| *(PN bất kỳ)* | `.ipt` Content Center | Sản phẩm mua, không xuất 2D |
 | *(trống)* | bất kỳ | Sản phẩm mua, không xuất 2D |
 
 > [!TIP]
@@ -196,19 +200,217 @@ Ví dụ:
 > [!NOTE]
 > **Mạch điện tử**: file `.iam` (hoặc `.ipt`) có đuôi `.00` mà *Comments* hoặc *Description* bắt đầu bằng **Mạch** / **PCB** (ví dụ `Mạch TBTT.01`) có **bộ bản vẽ mạch** (xem [Mạch điện tử](#-mạch-điện-tử)), không xuất bản vẽ chi tiết các linh kiện bên trong (Board, R1, C3…). Trong bảng kê của cụm cha, mạch nằm ở nhóm *ĐƠN VỊ LẮP*. Đổi chữ nhận diện ở `MACH_TU_KHOA`.
 
-### 🏷️ Mã hiệu theo Thông tư 05
+---
 
-Part Number theo Điều 16, 17 Thông tư 05/2026/TT-BQP: `AA.B__B.XXX.YYY.ZZZ` — mã ngành (Phụ lục III, `01`–`19`), ký hiệu sản phẩm (chữ in hoa, số, gạch nối, tối đa 12 ký tự), các nhóm số hiệu tổ hợp, đơn vị lắp (1 nhóm), chi tiết. Tờ bản vẽ của cụm có nhóm cuối `00`, khớp đuôi `.00` của rule.
+## 🔖 Mã hiệu theo Thông tư 05
 
-| Part Number (2 nhóm tổ hợp) | Vai trò |
+Từ v1.3, Part Number của mọi file có bản vẽ theo **Điều 16, Điều 17 và Phụ lục III** của Thông tư 05/2026/TT-BQP *Quy định thiết kế và quản lý thiết kế sản phẩm quốc phòng*. Part Number chính là **mã hiệu tài liệu thiết kế** in ở khung tên, cột *Ký hiệu* của bảng kê và tên tờ.
+
+Hai rule làm việc cùng nhau:
+
+| Rule | Việc làm | Khi nào chạy |
+| :--- | :--- | :--- |
+| [`Ma_Hieu_TT05.iLogicVb`](Ma_Hieu_TT05.iLogicVb) | **Cấp** mã cho file chưa có mã đúng, **kiểm tra** toàn bộ mã của sản phẩm, ghi báo cáo | Trước khi xuất bản vẽ; mỗi khi thêm cụm / chi tiết mới |
+| [`Creat_Drawing_STV.iLogicVb`](Creat_Drawing_STV.iLogicVb) | **Kiểm tra rút gọn** trước khi xuất: mã sai được liệt kê trong hộp xác nhận | Mỗi lần xuất bản vẽ (`KIEM_TRA_MA_HIEU`) |
+
+### Yêu cầu mới về Part Number
+
+> [!IMPORTANT]
+> Mọi file có bản vẽ (file lắp tổng, cụm, chi tiết, mạch) phải mang Part Number đúng cấu trúc dưới đây, **cùng mã ngành, cùng ký hiệu sản phẩm, cùng số nhóm và cùng số chữ số mỗi nhóm** với file lắp tổng.
+
+```text
+AA . B__B . XX . XX . YY . ZZ
+│    │      └──┬──┘   │    └─ chi tiết (01, 02…; 00 = tờ của cụm)
+│    │         │      └────── đơn vị lắp (chỉ 1 nhóm)
+│    │         └───────────── tổ hợp tầng 1, tầng 2 (SO_NHOM_TO_HOP, mặc định 2 nhóm)
+│    └─────────────────────── ký hiệu sản phẩm (Điều 16)
+└──────────────────────────── mã ngành (Phụ lục III)
+```
+
+| # | Yêu cầu | Đúng | Sai |
+| :---: | :--- | :--- | :--- |
+| 1 | **Mã ngành `AA`** là 2 chữ số có trong Phụ lục III (`01`–`19`, bảng dưới) | `15.TB-MP-HLCTĐK…` | `25.…` (không có ngành 25) |
+| 2 | **Ký hiệu sản phẩm** chỉ gồm chữ in hoa, chữ số, gạch nối `-`; chữ `Đ` được dùng; không dấu chấm, không khoảng trống, không chữ thường; bắt đầu bằng chữ; **tối đa 12 ký tự** (không kể phần cải tiến `M`) | `SPL-30`, `ĐC-100M`, `TB-MP-HLCTĐK` | `SPL.30`, `spl-30`, `SPL 30`, `30-SPL` |
+| 3 | Mọi file trong sản phẩm **cùng `AA.B__B`** với file lắp tổng | | Chi tiết mang `19.HLCTDK-25…` trong sản phẩm `15.TB-MP-HLCTĐK` |
+| 4 | **Cùng số nhóm số hiệu** với file lắp tổng (mặc định 4 nhóm: 2 tổ hợp + đơn vị lắp + chi tiết) | `…01.02.00.01` | `…01.02.01` (thiếu nhóm) |
+| 5 | Mỗi nhóm **2 chữ số** (tối đa 99 mỗi nhóm), cả sản phẩm cùng độ rộng; cần quá 99 thì dùng 3 chữ số cho **cả sản phẩm** | `01.02.00.07` | `01.002.00.07` |
+| 6 | **File lắp tổng**: mọi nhóm `00` | `15.TB-MP-HLCTĐK.00.00.00.00` | |
+| 7 | **Cụm, mạch** (có bảng kê + bản vẽ lắp): nhóm cuối `00` — như trước, rule xuất bản vẽ nhận cụm theo đuôi `.00` | `…01.02.00.00`, `…01.02.03.00` | |
+| 8 | **Chi tiết**: nhóm cuối khác `00` | `…01.02.03.05` | `…01.02.03.00` cho file `.ipt` |
+| 9 | **Không có nhóm khác `00` đứng sau một nhóm `00`** trong phần tổ hợp | `…01.00.00.07` | `…00.01.00.00` |
+| 10 | Cụm lồng nhau **tối đa** `SO_NHOM_TO_HOP` tầng tổ hợp + 1 tầng đơn vị lắp. Cụm nằm trong đơn vị lắp không có chỗ trong mã | | Cụm trong cụm `…01.02.03.00` |
+| 11 | Part Number **không kèm ký hiệu tài liệu** (`BV`, `ĐK`, `TM`…): ký hiệu tài liệu ghi ở khung tên | `…01.02.00.00` | `…01.02.00.00 BV` |
+| 12 | **Không đổi mã đã ban hành.** Mã đã dùng trên bản vẽ đã duyệt giữ nguyên dù BOM đổi thứ tự; số bỏ trống không cấp lại | | |
+| 13 | **Sản phẩm mua** (bu lông, linh kiện, thiết bị mua): đặt BOM Structure = *Purchased* hoặc để trống Part Number. Để Part Number mặc định (tên file) với BOM *Normal* thì rule `Ma_Hieu_TT05` sẽ **cấp mã** cho nó như một chi tiết | | Động cơ STEP mua về, BOM *Normal*, PN = tên file |
+
+**Phụ lục III — mã ngành sản phẩm:**
+
+| Mã | Ngành | Mã | Ngành | Mã | Ngành |
+| :---: | :--- | :---: | :--- | :---: | :--- |
+| `01` | Công binh | `08` | Máy bay | `15` | Thông tin |
+| `02` | Công nghệ thông tin | `09` | Ra đa | `16` | Tình báo - Trinh sát |
+| `03` | Cơ yếu | `10` | Súng pháo | `17` | Vũ khí dưới nước |
+| `04` | Đạn dược | `11` | Tác chiến điện tử | `18` | Xe - Máy |
+| `05` | Đo lường | `12` | Tàu thuyền | `19` | Các chuyên ngành khác |
+| `06` | Hóa học - Phóng xạ | `13` | Tăng - Thiết giáp | | |
+| `07` | Khí tài điện tử - Quang học | `14` | Tên lửa | | |
+
+**Ký hiệu sản phẩm (Điều 16):**
+
+- **Phần chữ** đứng đầu: chữ cái đầu các từ của tên sản phẩm (`Xe chiến đấu bộ binh` → `XCB`, `Súng phóng lựu liên thanh` → `SPL`); tên dài được dùng chữ viết tắt của nhóm từ.
+- **Phần số** (không bắt buộc): thông số nhận dạng không kèm đơn vị (cỡ nòng, kích thước, tải trọng…), năm bắt đầu thiết kế hoặc số phiên bản; cách phần chữ bằng `-` (`SPL-30`, `ĐC-100`).
+- **Cải tiến**: thêm `M` sau nhóm ký tự chính (`ĐC-100` → `ĐC-100M`); ký hiệu cũ đã tận cùng bằng `M` thì thêm `-M` (`OND2M` → `OND2M-M`). Phần cải tiến không tính vào 12 ký tự.
+- **Cùng tên, cỡ, kiểu nhưng khác tác dụng**: thêm `-` và chữ viết tắt tác dụng ở cuối (`ĐC-100-PST`).
+
+### Vai trò và cách đánh số
+
+Mã của một file cho biết vị trí của nó trong cây sản phẩm. Ví dụ sản phẩm `15.TB-MP-HLCTĐK`, 2 nhóm tổ hợp:
+
+| Part Number | Vai trò | File | Bảng kê / bản vẽ |
+| :--- | :--- | :--- | :--- |
+| `15.TB-MP-HLCTĐK.00.00.00.00` | Sản phẩm | `.iam` tổng | BK + BL tổng |
+| `15.TB-MP-HLCTĐK.01.00.00.00` | Tổ hợp tầng 1 | cụm cấp 1 | BK + BL |
+| `15.TB-MP-HLCTĐK.01.02.00.00` | Tổ hợp tầng 2 | cụm cấp 2 | BK + BL |
+| `15.TB-MP-HLCTĐK.01.02.03.00` | Đơn vị lắp | cụm cấp 3, mạch điện tử | BK + BL (mạch: bộ bản vẽ mạch) |
+| `15.TB-MP-HLCTĐK.01.02.03.05` | Chi tiết của đơn vị lắp | `.ipt`, cụm hàn | Bản vẽ chi tiết |
+| `15.TB-MP-HLCTĐK.01.02.00.07` | Chi tiết nằm thẳng trong tổ hợp | `.ipt` | Bản vẽ chi tiết |
+| `15.TB-MP-HLCTĐK.00.00.00.04` | Chi tiết nằm thẳng trong sản phẩm | `.ipt` | Bản vẽ chi tiết |
+| `15.TB-MP-HLCTĐK.01.02.03.01` | Tấm mạch của mạch `…01.02.03.00` | (rule xuất bản vẽ tự đặt) | 3 tờ tấm mạch |
+
+```mermaid
+flowchart TD
+    SP["15.TB-MP-HLCTĐK.00.00.00.00<br/>Sản phẩm"] --> T1["…01.00.00.00<br/>Tổ hợp tầng 1"]
+    SP --> C0["…00.00.00.04<br/>Chi tiết"]
+    T1 --> T2["…01.02.00.00<br/>Tổ hợp tầng 2"]
+    T2 --> DVL["…01.02.03.00<br/>Đơn vị lắp / mạch"]
+    T2 --> C2["…01.02.00.07<br/>Chi tiết"]
+    DVL --> C3["…01.02.03.05<br/>Chi tiết"]
+
+    style SP fill:#1F6FEB,color:#FFFFFF
+    style T1 fill:#EE7600,color:#FFFFFF
+    style T2 fill:#EE7600,color:#FFFFFF
+    style DVL fill:#D29922,color:#FFFFFF
+    style C0 fill:#2EA043,color:#FFFFFF
+    style C2 fill:#2EA043,color:#FFFFFF
+    style C3 fill:#2EA043,color:#FFFFFF
+```
+
+Khi cấp mã cho file **chưa có mã đúng**, rule `Ma_Hieu_TT05` chọn vai trò theo loại file và cụm cha:
+
+| File | Nằm trong | Vai trò được cấp | Số mới |
+| :--- | :--- | :--- | :--- |
+| `.iam`, mạch điện tử | sản phẩm, tổ hợp chưa đủ số tầng | Tổ hợp tầng kế tiếp | `…03.00.00.00`, `…01.04.00.00` |
+| `.iam`, mạch điện tử | tổ hợp tầng cuối | Đơn vị lắp | `…01.02.05.00` |
+| `.iam` | đơn vị lắp | **Lỗi**: không có nhóm cho cụm này | — |
+| `.ipt`, cụm hàn (*weldment*), `.iam` mang iProperty ép *Chi tiết* | sản phẩm, tổ hợp | Chi tiết, nhóm đơn vị lắp `00` | `…01.02.00.08` |
+| `.ipt`, cụm hàn | đơn vị lắp | Chi tiết | `…01.02.05.06` |
+
+- **Số mới = số lớn nhất đã dùng trong cùng nhóm + 1**, tính trên mọi mã đã có của sản phẩm (kể cả mã của file con). Rule **không lấp số bỏ trống**: số đó có thể đã nằm trên bản vẽ cũ.
+- **Ép vai trò**: thêm iProperty Custom **`TT05 Vai trò`** vào file với giá trị `Tổ hợp`, `Đơn vị lắp` hoặc `Chi tiết`. Ví dụ để một cụm thành đơn vị lắp nằm thẳng trong tổ hợp tầng 1 (`…01.00.03.00`), hoặc để một cụm `.iam` có bản vẽ chi tiết.
+- **Không cấp mã** cho: sản phẩm mua (*Purchased*, Part Number trống, linh kiện ảo), chi tiết Content Center, dòng *Reference* / *Phantom*, linh kiện bên trong mạch điện tử, linh kiện bên trong cụm mang mã chi tiết.
+- **File mang mã của sản phẩm khác** (dùng chung giữa các sản phẩm) giữ nguyên mã, chỉ cảnh báo; file bên trong nó không được cấp mã.
+- Mỗi file chỉ xét **một lần**, ở cụm gặp đầu tiên trong BOM (như rule xuất bản vẽ).
+
+### Chạy rule `Ma_Hieu_TT05`
+
+1. **Cài một lần**: **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → `Ma_Hieu_TT05.iLogicVb`.
+2. Mở **file lắp tổng** `.iam`, để nó là tài liệu đang hoạt động. Có thể mở riêng **một cụm đã có mã đúng** để chỉ cấp số bên trong cụm đó.
+3. Chuột phải `Ma_Hieu_TT05` → **Run Rule**. Các hộp thoại:
+
+| Hộp thoại | Khi nào | Nội dung | Lựa chọn |
+| :--- | :--- | :--- | :--- |
+| **Mã ngành** | File lắp tổng chưa có mã sản phẩm đúng | Danh sách Phụ lục III; điền sẵn mã ngành đọc được từ PN cũ (hoặc `MA_NGANH_MAC_DINH`) | Gõ 2 chữ số `01`–`19`; để trống / Cancel = dừng |
+| **Ký hiệu sản phẩm** | Như trên | Điền sẵn ký hiệu đọc được từ PN cũ; không có thì gợi ý từ tên gọi file lắp tổng (chữ cái đầu mỗi tiếng + số đầu tiên, ví dụ `Súng phóng lựu liên thanh 30mm` → `SPLLT-30`) — **sửa lại cho đúng ý** | Gõ ký hiệu; vi phạm Điều 16 thì rule liệt kê và hỏi có dùng tiếp không |
+| **Mã đang mở là mã chi tiết** | File `.iam` đang mở mang mã chi tiết | Rule dừng | Mở file lắp tổng hoặc một cụm |
+| **Tóm tắt** | Luôn có | Mã sản phẩm, ngành, số nhóm; số file giữ mã, số mã mới (20 mã đầu, kèm PN cũ), số file không cấp mã; tối đa 8 lỗi, 8 cảnh báo; đường dẫn báo cáo | **Yes**: ghi Part Number · **No**: chỉ xem. Không có mã mới (hoặc `CHI_KIEM_TRA = True`): chỉ có **OK** |
+| **Đã ghi** | Sau khi bấm Yes | Số file đã ghi; file không ghi được (chỉ đọc, thư viện) | **OK** |
+
+4. Đọc **báo cáo đầy đủ** `Ma hieu TT05.txt` cạnh file `.iam` tổng (ghi lại mỗi lần chạy): cây mã hiệu của cả sản phẩm (mã mới đánh dấu `*`, mã cũ trong ngoặc), danh sách mã mới, lỗi, cảnh báo.
+5. Kiểm tra, rồi **Save All**. Rule **không tự lưu**; đóng file mà không lưu thì Part Number trở lại như cũ.
+
+Đoạn báo cáo mẫu (chạy trên một dự án thật):
+
+```text
+CÂY MÃ HIỆU  (* = mã mới, cũ ghi trong ngoặc)
+  25.TB-MP-HLCTĐK.00.00.00.00   Sản phẩm   BVL-3D.iam
+     25.TB-MP-HLCTĐK.04.00.00.00   Tổ hợp 1   Thiết bị trên mũ người lính.iam
+        *25.TB-MP-HLCTĐK.04.02.00.00 (HopTinHieuTrenMu)   Tổ hợp 2   HopTinHieuTrenMu.iam
+           *25.TB-MP-HLCTĐK.04.02.00.01 (PadDoPin)   Chi tiết   PadDoPin.ipt
+     25.TB-MP-HLCTĐK.05.00.00.00   Tổ hợp 1   Cụm phát laser gắn trên súng.iam
+        25.TB-MP-HLCTĐK.05.01.00.00   Tổ hợp 2   Laprap CumPhatLaser VK09 CaTi1.iam
+           25.TB-MP-HLCTĐK.05.01.01.00   Đơn vị lắp (mạch)   3. TBSM V4.ipt
+           *25.TB-MP-HLCTĐK.05.01.03.00 (CumTiepDiemCucDuong)   Đơn vị lắp   CumTiepDiemCucDuong.iam
+
+LỖI: 1
+  - Trùng mã 25.TB-MP-HLCTĐK.01.01.00.03: thanh 50x50x2.ipt và Trục má kẹp.ipt
+CẢNH BÁO: …
+  - Mã ngành 25 không có trong Phụ lục III (01–19).
+  - TiepDiemCucDuong.ipt (25.TB-MP-HLCTĐK.05.01.02.03): khác tiền tố của cụm cha (05.01.03) - không tự đổi mã đã có.
+```
+
+### Lỗi và cảnh báo
+
+**Lỗi** — file liên quan không được cấp mã, cần sửa:
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+| :--- | :--- | :--- |
+| *Trùng mã … : A và B* | Hai file khác nhau mang cùng Part Number (thường do chép file rồi quên đổi PN) | Đổi PN của file mới thành mã khác (hoặc xóa PN rồi chạy lại để rule cấp) |
+| *cụm nằm trong đơn vị lắp …* | Cụm lồng sâu hơn số nhóm của mã | Đặt `TT05 Vai trò = Chi tiết` cho cụm đó, hoặc chuyển cụm lên cấp trên; sản phẩm mới thì tăng `SO_NHOM_TO_HOP` |
+| *cụm cha … chưa có mã đúng* | Cụm cha không cấp được mã (lỗi khác ở cụm cha) | Sửa lỗi của cụm cha trước |
+| *cụm cha … mang mã của sản phẩm khác* | File chưa có mã nằm trong cụm dùng chung của sản phẩm khác | Đánh mã tay theo sản phẩm kia, hoặc đổi cụm cha sang mã của sản phẩm này |
+| *không đặt được … trong …* | Vai trò ép bằng `TT05 Vai trò` không hợp với cụm cha (ví dụ *Tổ hợp* trong đơn vị lắp) | Sửa hoặc xóa iProperty `TT05 Vai trò` |
+| *hết số trong nhóm …* | Một nhóm đã dùng tới 99 | Sản phẩm mới: `SO_CHU_SO = 3`; sản phẩm đã có mã: chia lại cụm |
+| *Không bật được Structured BOM …* | Cụm không cho bật Structured BOM (chỉ đọc) | Mở cụm, bật *Structured* trong BOM Editor rồi lưu |
+
+**Cảnh báo** — mã được giữ nguyên, nên xem lại:
+
+| Thông báo | Ý nghĩa |
 | :--- | :--- |
-| `10.SPL-30.00.00.00.00` | Sản phẩm (`.iam` tổng) |
-| `10.SPL-30.01.00.00.00` / `10.SPL-30.01.02.00.00` | Tổ hợp tầng 1 / tầng 2 |
-| `10.SPL-30.01.02.05.00` | Đơn vị lắp (cụm, mạch điện tử) |
-| `10.SPL-30.01.02.05.03` | Chi tiết của đơn vị lắp |
-| `10.SPL-30.01.00.00.07` | Chi tiết nằm thẳng trong tổ hợp |
+| *Mã ngành … không có trong Phụ lục III* | Mã sản phẩm dùng ngành ngoài `01`–`19`; rule không tự đổi vì đổi ngành là đổi mọi mã |
+| *Ký hiệu sản phẩm …: …* | Ký hiệu vi phạm Điều 16 (dài quá 12, có dấu chấm, chữ thường, dấu phẩy…) |
+| *… thuộc sản phẩm khác …, giữ nguyên* | File mang mã có `AA.B__B` khác file lắp tổng |
+| *… khác tiền tố của cụm cha …* | Mã đúng cấu trúc nhưng không nằm dưới cụm cha hiện tại (file đã bị dời cụm, hoặc cụm cha vừa được cấp mã mới) |
+| *… là chi tiết nhưng mã … có đuôi .00* | File `.ipt` mang mã cụm |
+| *mã cũ … là mã sản phẩm / có … nhóm số hiệu - cấp mã mới* | PN cũ đúng dạng nhưng sai số nhóm hoặc toàn `00`: rule đề xuất mã mới (xem trong hộp tóm tắt trước khi bấm Yes) |
+| *Part Number kèm ký hiệu tài liệu* | PN có đuôi ` BV`, ` ĐK`… |
+| *các nhóm số hiệu lẫn 2 và 3 chữ số* | Độ rộng nhóm không đều |
+| *Đã bật Structured BOM cho …* | Bình thường; cụm đó sẽ hỏi lưu khi đóng |
 
-Rule **`Ma_Hieu_TT05`** (mở `.iam` tổng → Run Rule) cấp mã cho file chưa có mã đúng theo vị trí trong BOM — **không đánh lại mã đã có**, số mới là số lớn nhất trong nhóm + 1 — và kiểm tra mã ngành, ký hiệu sản phẩm, trùng mã, mã lệch cụm cha. Rule ghi Part Number nhưng không lưu; báo cáo đầy đủ ở `Ma hieu TT05.txt` cạnh `.iam` tổng. Chi tiết, các điểm Thông tư chưa rõ và cách xử lý: [**docs/MA_HIEU_TT05.md**](docs/MA_HIEU_TT05.md).
+### Kiểm tra trong rule xuất bản vẽ
+
+`Creat_Drawing_STV` (`KIEM_TRA_MA_HIEU = True`) kiểm tra rút gọn trước khi xuất, **chỉ cảnh báo, không dừng**:
+
+- File lắp tổng: đúng dạng `AA.<ký hiệu>.XX…`, mã ngành `01`–`19`, ký hiệu chỉ gồm chữ in hoa, số, gạch nối.
+- Mỗi file sẽ có bản vẽ: đúng cấu trúc, cùng `AA.B__B` và cùng số nhóm với file lắp tổng.
+
+File sai được liệt kê trong **hộp xác nhận** (và báo cáo cuối): *“… mã hiệu chưa đúng Thông tư 05”*. Nên bấm **No**, chạy `Ma_Hieu_TT05`, rồi xuất lại.
+
+### Cấu hình `Ma_Hieu_TT05`
+
+| Biến | Mặc định | Ý nghĩa |
+| :--- | :--- | :--- |
+| `SO_NHOM_TO_HOP` | `2` | Số nhóm tổ hợp khi file lắp tổng **chưa có mã**. Đã có mã thì đếm theo mã đó. Thông tư khuyến nghị không quá 5 |
+| `SO_CHU_SO` | `2` | Chữ số mỗi nhóm khi chưa có mã (`3`: tối đa 999 mỗi nhóm) |
+| `MA_NGANH_MAC_DINH` | `""` | Mã ngành điền sẵn trong hộp thoại |
+| `IPROP_VAI_TRO` | `"TT05 Vai trò"` | Tên iProperty Custom ép vai trò |
+| `CHI_KIEM_TRA` | `False` | `True`: chỉ báo cáo, không bao giờ hỏi ghi Part Number |
+| `BAO_CAO_FILE` | `"Ma hieu TT05.txt"` | Tên file báo cáo cạnh `.iam` tổng; `""` = không ghi file |
+| `DUOI_CUM`, `MACH_TU_KHOA`, `MACH_DUOI_TAM` | `".00"`, `{"mach", "pcb"}`, `".01"` | Giữ giống `Creat_Drawing_STV` |
+
+### Chạy thử trên dự án thật
+
+> [!TIP]
+> Lần đầu trên một dự án, nên chạy theo thứ tự:
+> 1. Đặt `CHI_KIEM_TRA = True` → Run Rule → đọc `Ma hieu TT05.txt`: cây mã có đúng phân cấp không, file nào sẽ được cấp mã, lỗi / cảnh báo nào.
+> 2. Sửa những file cần là *sản phẩm mua* (BOM *Purchased*), mã trùng, cụm lồng quá sâu.
+> 3. Đặt lại `CHI_KIEM_TRA = False` → Run Rule → xem danh sách mã mới trong hộp tóm tắt → **Yes** → kiểm tra Part Number vài file trong BOM Editor → **Save All**.
+> 4. Chạy lại lần nữa: phải ra **0 mã mới** (rule không đánh lại mã đã có).
+> 5. Chạy `Creat_Drawing_STV`: hộp xác nhận không còn cảnh báo mã hiệu.
+
+> [!NOTE]
+> Phần tính mã đã chạy thử trên một dự án thật (khoảng 800 file, 96 file có mã) ở chế độ giả lập: dựng lại đúng cây mã sẵn có, cấp số đúng cho các file thiếu mã, chạy lại không cấp thêm mã. **Bước ghi Part Number vào file chưa được chạy thử trên dự án thật.**
+
+Thông tư chưa nói rõ một số điểm (chữ `Đ` trong ký hiệu, chi tiết nằm thẳng trong tổ hợp, cụm lồng nhiều cấp…); cách rule xử lý từng điểm, thuật toán và kiểm thử phần lõi: [**docs/MA_HIEU_TT05.md**](docs/MA_HIEU_TT05.md).
 
 ---
 
