@@ -26,7 +26,7 @@
   <a href="#-quy-trình-làm-việc">Quy trình làm việc</a> •
   <a href="#-yêu-cầu-bắt-buộc-trước-khi-chạy-rule">Yêu cầu</a> •
   <a href="#-chuẩn-bị-mô-hình">Chuẩn bị mô hình</a> •
-  <a href="#-mã-hiệu-theo-thông-tư-05">Mã hiệu TT05</a> •
+  <a href="#-mã-hiệu-theo-tt05">Mã hiệu TT05</a> •
   <a href="#-tập-bản-vẽ-đầu-ra">Kết quả</a> •
   <a href="#-bước-2--hoàn-thiện-bằng-inventor-automation-skill">Bước 2: Skill</a> •
   <a href="#-xử-lý-sự-cố">Xử lý sự cố</a>
@@ -45,7 +45,7 @@
 - **Bản vẽ chi tiết (BVCT)** cho mỗi chi tiết cần gia công, khổ A4 đứng (tự đổi A3 ngang khi cần).
 - **Bộ bản vẽ mạch điện tử** cho mỗi mạch: BK, BL, bảng thống kê linh kiện (KM, từ BOM Altium), sơ đồ nguyên lý (BS), tấm mạch 3 tờ — xem [Mạch điện tử](#-mạch-điện-tử).
 
-Rule đi kèm [`Ma_Hieu_TT05.iLogicVb`](Ma_Hieu_TT05.iLogicVb) **cấp và kiểm tra Part Number** theo Thông tư 05/2026/TT-BQP trước khi xuất — xem [Mã hiệu theo Thông tư 05](#-mã-hiệu-theo-thông-tư-05).
+Rule đi kèm [`Ma_Hieu_TT05.iLogicVb`](Ma_Hieu_TT05.iLogicVb) **cấp và kiểm tra Part Number** theo TT05 trước khi xuất — xem [Mã hiệu theo TT05](#-mã-hiệu-theo-tt05).
 
 Mỗi bản vẽ có sẵn **3 hình chiếu** (đứng, bằng, cạnh là **hình cắt A-A**), **tỷ lệ chuẩn** và **khung tên đã điền**. Kỹ sư chỉ còn việc ghi kích thước, dung sai, độ nhám. Phần này có thể giao tiếp cho AI agent dùng [**Inventor Automation Skill**](https://github.com/gennhan/inventor-automation-skill) (xem [Bước 2](#-bước-2--hoàn-thiện-bằng-inventor-automation-skill)).
 
@@ -105,10 +105,10 @@ flowchart LR
 | :---: | :--- | :--- | :--- |
 | **0** | Cài rule (một lần): **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb` (và `Ma_Hieu_TT05.iLogicVb`). Kiểm tra `TEMPLATE_CHUAN` trỏ đúng template chuẩn ([`Template/STV-Inventor 2021.idw`](Template/README.md)) | Kỹ sư | Rule có trong iLogic Browser |
 | **1** | Tổ chức thư mục dự án theo [`Mau_du_an/`](Mau_du_an/README.md): `.iam` tổng ở gốc, cụm trong `Cum\`, mạch điện tử trong `PCB\Mach <mã>\` (BOM, ảnh sơ đồ, mô hình). Thư mục dự án nằm trong workspace của Project (`.ipj`) | Kỹ sư | Không có file *missing* |
-| **2** | **Đánh Part Number theo Thông tư 05** cho file lắp tổng và mọi cụm, chi tiết, mạch: mở `.iam` tổng → chạy `Ma_Hieu_TT05` (hỏi mã ngành, ký hiệu sản phẩm lần đầu) → xem hộp tóm tắt → **Yes** → **Save All**. Hoặc điền tay theo [Yêu cầu mới về Part Number](#yêu-cầu-mới-về-part-number) | Kỹ sư / rule | Mã đúng phân cấp, báo cáo `Ma hieu TT05.txt` |
+| **2** | **Đánh Part Number theo TT05** cho file lắp tổng và mọi cụm, chi tiết, mạch: mở `.iam` tổng → chạy `Ma_Hieu_TT05` (hỏi mã ngành, ký hiệu sản phẩm lần đầu) → xem hộp tóm tắt → **Yes** → **Save All**. Hoặc điền tay theo [Yêu cầu mới về Part Number](#yêu-cầu-mới-về-part-number) | Kỹ sư / rule | Mã đúng phân cấp, báo cáo `Ma hieu TT05.txt` |
 | **3** | **Điền iProperties**: Comments, Description, Subject, Project (mọi file có bản vẽ), Material (chi tiết `.ipt`) | Kỹ sư | Khung tên, bảng kê đầy đủ |
 | **4** | Mở **file `.iam` tổng** → chuột phải `Creat_Drawing_STV` → **Run Rule** | Rule | Kiểm tra PN tổng, iProperties |
-| **5** | Hộp **xác nhận**: số cụm, chi tiết, mạch, nơi lưu, **cảnh báo file thiếu iProperties** và **mã hiệu chưa đúng Thông tư 05** — có cảnh báo thì bấm **No**, sửa rồi chạy lại | Kỹ sư | |
+| **5** | Hộp **xác nhận**: số cụm, chi tiết, mạch, nơi lưu, **cảnh báo file thiếu iProperties** và **mã hiệu chưa đúng TT05** — có cảnh báo thì bấm **No**, sửa rồi chạy lại | Kỹ sư | |
 | **6** | Hộp **khung tên**: tên người, ngày, đơn vị, dấu (lần sau tự điền lại) → hộp **mạch điện tử**: xác nhận file BOM, ảnh sơ đồ | Kỹ sư | |
 | **7** | Rule tạo tập bản vẽ, đọc **báo cáo** cuối (lỗi, linh kiện cần xem tên, Balloon cần đặt tay) | Rule | `2D\<PN tổng>.idw` |
 | **8** | Ghi kích thước, dung sai, nhám, YCKT — [Bước 2](#-bước-2--hoàn-thiện-bằng-inventor-automation-skill) | Kỹ sư / AI agent | Bản vẽ hoàn chỉnh |
@@ -123,7 +123,7 @@ Hướng dẫn chi tiết từng bước: [**docs/HUONG_DAN_SU_DUNG.md**](docs/H
 > [!IMPORTANT]
 > **File lắp tổng phải có Part Number đầy đủ** (đuôi `.00`, ví dụ `15.TB-MP-HLCTĐK.00.00.00.00`) trước khi chạy rule. Thiếu hoặc sai đuôi, rule **dừng ngay** và báo cần điền. Part Number tổng là ký hiệu của bảng kê, bản vẽ lắp tổng và tên file xuất `2D\<PN tổng>.idw`.
 >
-> **Part Number của mọi file theo Thông tư 05/2026/TT-BQP**: `AA.B__B.XX.XX.YY.ZZ` — mã ngành Phụ lục III, ký hiệu sản phẩm, số hiệu tổ hợp / đơn vị lắp / chi tiết; mọi file cùng mã ngành, ký hiệu, số nhóm với file lắp tổng. Đủ 13 yêu cầu ở [Yêu cầu mới về Part Number](#yêu-cầu-mới-về-part-number). Chạy rule `Ma_Hieu_TT05` để cấp và kiểm tra mã; mã sai chỉ bị cảnh báo khi xuất (không dừng).
+> **Part Number của mọi file theo TT05**: `AA.B__B.XX.XX.YY.ZZ` — mã ngành Phụ lục III, ký hiệu sản phẩm, số hiệu tổ hợp / đơn vị lắp / chi tiết; mọi file cùng mã ngành, ký hiệu, số nhóm với file lắp tổng. Đủ 13 yêu cầu ở [Yêu cầu mới về Part Number](#yêu-cầu-mới-về-part-number). Chạy rule `Ma_Hieu_TT05` để cấp và kiểm tra mã; mã sai chỉ bị cảnh báo khi xuất (không dừng).
 
 Mọi file sẽ có bản vẽ (file lắp tổng, cụm, chi tiết, mạch) phải điền **đầy đủ** các iProperty sau. Rule kiểm tra trước khi xuất: file nào thiếu được liệt kê trong hộp xác nhận (và báo cáo cuối) — ô tương ứng trên bản vẽ sẽ để trống nếu vẫn chạy tiếp.
 
@@ -202,9 +202,9 @@ Ví dụ:
 
 ---
 
-## 🔖 Mã hiệu theo Thông tư 05
+## 🔖 Mã hiệu theo TT05
 
-Từ v1.3, Part Number của mọi file có bản vẽ theo **Điều 16, Điều 17 và Phụ lục III** của Thông tư 05/2026/TT-BQP *Quy định thiết kế và quản lý thiết kế sản phẩm quốc phòng*. Part Number chính là **mã hiệu tài liệu thiết kế** in ở khung tên, cột *Ký hiệu* của bảng kê và tên tờ.
+Từ v1.3, Part Number của mọi file có bản vẽ theo **Điều 16, Điều 17 và Phụ lục III** của TT05. Part Number chính là **mã hiệu tài liệu thiết kế** in ở khung tên, cột *Ký hiệu* của bảng kê và tên tờ.
 
 Hai rule làm việc cùng nhau:
 
@@ -383,13 +383,13 @@ CẢNH BÁO: …
 - File lắp tổng: đúng dạng `AA.<ký hiệu>.XX…`, mã ngành `01`–`19`, ký hiệu chỉ gồm chữ in hoa, số, gạch nối.
 - Mỗi file sẽ có bản vẽ: đúng cấu trúc, cùng `AA.B__B` và cùng số nhóm với file lắp tổng.
 
-File sai được liệt kê trong **hộp xác nhận** (và báo cáo cuối): *“… mã hiệu chưa đúng Thông tư 05”*. Nên bấm **No**, chạy `Ma_Hieu_TT05`, rồi xuất lại.
+File sai được liệt kê trong **hộp xác nhận** (và báo cáo cuối): *“… mã hiệu chưa đúng TT05”*. Nên bấm **No**, chạy `Ma_Hieu_TT05`, rồi xuất lại.
 
 ### Cấu hình `Ma_Hieu_TT05`
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
-| `SO_NHOM_TO_HOP` | `2` | Số nhóm tổ hợp khi file lắp tổng **chưa có mã**. Đã có mã thì đếm theo mã đó. Thông tư khuyến nghị không quá 5 |
+| `SO_NHOM_TO_HOP` | `2` | Số nhóm tổ hợp khi file lắp tổng **chưa có mã**. Đã có mã thì đếm theo mã đó. TT05 khuyến nghị không quá 5 |
 | `SO_CHU_SO` | `2` | Chữ số mỗi nhóm khi chưa có mã (`3`: tối đa 999 mỗi nhóm) |
 | `MA_NGANH_MAC_DINH` | `""` | Mã ngành điền sẵn trong hộp thoại |
 | `IPROP_VAI_TRO` | `"TT05 Vai trò"` | Tên iProperty Custom ép vai trò |
@@ -410,7 +410,7 @@ File sai được liệt kê trong **hộp xác nhận** (và báo cáo cuối):
 > [!NOTE]
 > Phần tính mã đã chạy thử trên một dự án thật (khoảng 800 file, 96 file có mã) ở chế độ giả lập: dựng lại đúng cây mã sẵn có, cấp số đúng cho các file thiếu mã, chạy lại không cấp thêm mã. **Bước ghi Part Number vào file chưa được chạy thử trên dự án thật.**
 
-Thông tư chưa nói rõ một số điểm (chữ `Đ` trong ký hiệu, chi tiết nằm thẳng trong tổ hợp, cụm lồng nhiều cấp…); cách rule xử lý từng điểm, thuật toán và kiểm thử phần lõi: [**docs/MA_HIEU_TT05.md**](docs/MA_HIEU_TT05.md).
+TT05 chưa nói rõ một số điểm (chữ `Đ` trong ký hiệu, chi tiết nằm thẳng trong tổ hợp, cụm lồng nhiều cấp…); cách rule xử lý từng điểm, thuật toán và kiểm thử phần lõi: [**docs/MA_HIEU_TT05.md**](docs/MA_HIEU_TT05.md).
 
 ---
 
@@ -614,7 +614,7 @@ Mọi tùy chọn nằm ở phần `CẤU HÌNH` đầu file rule, mỗi dòng c
 | `KT_CHUC_DANH` | `{"C.N.N.V", "Tổ trưởng", …, "Vẽ"}` | Nhãn chức danh trong khung tên |
 | `THU_MUC_XUAT` | `"2D"` | Thư mục con cạnh `.iam` hoặc đường dẫn đầy đủ |
 | `DUOI_CUM` | `".00"` | Đuôi Part Number của cụm có bảng kê + bản vẽ lắp |
-| `KIEM_TRA_MA_HIEU` | `True` | Cảnh báo file có mã sai Thông tư 05 ở hộp xác nhận |
+| `KIEM_TRA_MA_HIEU` | `True` | Cảnh báo file có mã sai TT05 ở hộp xác nhận |
 | `TY_LE_CHUAN` | `{10, 5, 2, 1, 1/2, 1/5 …}` | Dãy tỷ lệ được phép dùng |
 | `BVL_A3_NGANG` | `True` | Bản vẽ lắp luôn A3 ngang |
 | `HINH_CAT_CANH` | `True` | Hình chiếu cạnh là hình cắt A-A |
@@ -642,7 +642,7 @@ Cuối mỗi lần chạy, rule hiện **báo cáo** gồm số tờ, số lỗi
 | *Không có file template .idw trong thư mục…* | Chưa chép template cạnh `.iam` | Chép file mẫu từ [`Template/`](Template/README.md) |
 | *Template thiếu sheet "…"* | Tên sheet mẫu sai | Đổi tên sheet thành `Bang ke`, `Ban ve lap`, `BVCT` |
 | *… có đuôi .00 nhưng là chi tiết (.ipt)* | Part Number của chi tiết đặt nhầm đuôi cụm | Sửa Part Number |
-| *… mã hiệu chưa đúng Thông tư 05* | Mã sai cấu trúc, khác mã ngành / ký hiệu / số nhóm của file lắp tổng | Bấm **No**, chạy `Ma_Hieu_TT05`, đọc `Ma hieu TT05.txt` |
+| *… mã hiệu chưa đúng TT05* | Mã sai cấu trúc, khác mã ngành / ký hiệu / số nhóm của file lắp tổng | Bấm **No**, chạy `Ma_Hieu_TT05`, đọc `Ma hieu TT05.txt` |
 | *Đã bật Structured BOM cho …* | Cụm chưa bật Structured BOM | Bình thường; Inventor sẽ hỏi lưu file `.iam` khi đóng |
 | *Parts List không có cột "vi tri"* | Style Parts List đặt tên cột khác | Sửa các biến `BK_COT_*` |
 | *không tạo được hình cắt …, dùng hình chiếu cạnh* | Đường cắt giữa không cắt qua vật liệu | Tự thêm hình cắt phù hợp ở Bước 2 |
@@ -658,14 +658,14 @@ Thêm câu hỏi thường gặp: [**docs/HUONG_DAN_SU_DUNG.md**](docs/HUONG_DAN
 ```text
 creat-drawing-stv/
 ├── Creat_Drawing_STV.iLogicVb     # Rule iLogic chính (v1.3)
-├── Ma_Hieu_TT05.iLogicVb          # Rule cấp / kiểm tra mã hiệu theo Thông tư 05 (v1.0)
+├── Ma_Hieu_TT05.iLogicVb          # Rule cấp / kiểm tra mã hiệu theo TT05 (v1.0)
 ├── README.md                      # Tài liệu này
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── LICENSE                        # Giấy phép MIT
 ├── docs/
 │   ├── HUONG_DAN_SU_DUNG.md       # Hướng dẫn sử dụng chi tiết
 │   ├── CAU_HINH.md                # Tra cứu toàn bộ biến cấu hình
-│   ├── MA_HIEU_TT05.md            # Mã hiệu theo Thông tư 05: cấu trúc, thuật toán, rule Ma_Hieu_TT05
+│   ├── MA_HIEU_TT05.md            # Mã hiệu theo TT05: cấu trúc, thuật toán, rule Ma_Hieu_TT05
 │   └── images/                    # Ảnh minh họa cho tài liệu
 ├── test/
 │   ├── chay_kiem_thu.ps1          # Kiểm thử phần lõi Ma_Hieu_TT05 ngoài Inventor (vbc.exe)
@@ -682,7 +682,7 @@ creat-drawing-stv/
 ## 📌 Lộ trình
 
 - [x] **v1.0** — Bảng kê chia nhóm bằng Parts List, 3 hình chiếu với hình cắt A-A, tỷ lệ chuẩn TCVN 7286, bản vẽ lắp A3 ngang, bố trí tránh khung tên và ghi chú.
-- [x] **v1.3** — Mã hiệu theo Thông tư 05/2026/TT-BQP: rule `Ma_Hieu_TT05` cấp / kiểm tra Part Number.
+- [x] **v1.3** — Mã hiệu theo TT05: rule `Ma_Hieu_TT05` cấp / kiểm tra Part Number.
 - [ ] Chạy thử bước **ghi** Part Number của `Ma_Hieu_TT05` trên dự án thật (phần tính mã đã chạy thử ở chế độ giả lập).
 - [ ] Bộ template mẫu trong thư mục [`Template/`](Template/README.md).
 - [ ] Ảnh minh họa kết quả trong `docs/images/`.

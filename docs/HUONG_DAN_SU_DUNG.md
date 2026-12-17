@@ -187,7 +187,7 @@ Tên tiếng Việt suy theo chữ đầu ký hiệu: `R` điện trở, `C` t�
 | :--- | :--- | :--- |
 | **Chọn template** *(chỉ khi có nhiều `.idw`)* | Danh sách file `.idw` trong thư mục | Chọn file mẫu |
 | **Thiếu Part Number tổng** *(nếu có)* | File lắp tổng chưa có PN hoặc không đuôi `.00` | Rule dừng: điền PN rồi chạy lại |
-| **Xác nhận** | Template dùng; số cụm lắp, số bản vẽ chi tiết, số mạch; số dòng sản phẩm mua và chi tiết tiêu chuẩn không xuất 2D; nơi lưu; **cảnh báo file thiếu iProperties** và **mã hiệu chưa đúng Thông tư 05** | **Yes** chạy · **No** dừng (nên chọn khi có cảnh báo) |
+| **Xác nhận** | Template dùng; số cụm lắp, số bản vẽ chi tiết, số mạch; số dòng sản phẩm mua và chi tiết tiêu chuẩn không xuất 2D; nơi lưu; **cảnh báo file thiếu iProperties** và **mã hiệu chưa đúng TT05** | **Yes** chạy · **No** dừng (nên chọn khi có cảnh báo) |
 | **Đã có bản xuất** *(nếu có)* | Thư mục `2D` đã có `<PN tổng>.idw` | **Yes** ghi đè · **No** lưu bản mới thêm `_yyyyMMdd_HHmm` · **Cancel** dừng |
 | **Khung tên** | Tên người theo 6 chức danh, ngày, đơn vị (2 dòng), 3 ô dấu (A, T, B, I). Lần đầu điền sẵn chữ của template, lần sau điền lại giá trị đã nhập cho dự án | **OK** · **Hủy** dừng |
 | **Mạch điện tử** *(nếu có mạch)* | Mỗi mạch: file BOM Altium và các ảnh sơ đồ rule tự tìm được; nút `...` để chọn lại | **OK** · **Hủy** dừng |

@@ -102,7 +102,7 @@ LapKeHoach(oAsmDoc)
 Dim thieuIProp As System.Collections.Generic.List(Of String) = KiemTraIProp()
 If thieuIProp.Count > 0 Then m_GhiChu.Add(thieuIProp.Count & " file thiếu iProperties (ô tương ứng trên bản vẽ để trống):" & DanhSach(thieuIProp, 10))
 Dim saiMa As System.Collections.Generic.List(Of String) = KiemTraMaHieu(pnKT)
-If saiMa.Count > 0 Then m_GhiChu.Add(saiMa.Count & " mã hiệu chưa đúng Thông tư 05 (chạy rule Ma_Hieu_TT05 để cấp mã):" & DanhSach(saiMa, 10))
+If saiMa.Count > 0 Then m_GhiChu.Add(saiMa.Count & " mã hiệu chưa đúng TT05 (chạy rule Ma_Hieu_TT05 để cấp mã):" & DanhSach(saiMa, 10))
 
 Dim soCum As Integer = 0, soCT As Integer = 0
 For Each cv As CongViec In m_ViecLam
@@ -130,7 +130,7 @@ If HOI_XAC_NHAN Then
                DanhSach(thieuIProp, 12) & vbCrLf & "Nên bấm No, điền đủ (README > Chuẩn bị mô hình) rồi chạy lại." & vbCrLf
     End If
     If saiMa.Count > 0 Then
-        hoi &= vbCrLf & "CẢNH BÁO: " & saiMa.Count & " mã hiệu chưa đúng Thông tư 05:" & DanhSach(saiMa, 8) & vbCrLf & _
+        hoi &= vbCrLf & "CẢNH BÁO: " & saiMa.Count & " mã hiệu chưa đúng TT05:" & DanhSach(saiMa, 8) & vbCrLf & _
                "Nên bấm No, chạy rule Ma_Hieu_TT05 để cấp / kiểm tra mã rồi chạy lại." & vbCrLf
     End If
     hoi &= vbCrLf & "Tiếp tục?"
