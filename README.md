@@ -58,14 +58,19 @@ Mỗi bản vẽ có sẵn **3 hình chiếu** (đứng, bằng, cạnh là **h�
 
 ```mermaid
 flowchart LR
-    A["🧩 Mô hình 3D<br/>.iam + .ipt<br/>iProperties đầy đủ"] --> B["📄 Template .idw chuẩn<br/>+ hộp thoại khung tên"]
+    A["🧩 Mô hình 3D<br/>.iam + .ipt<br/>iProperties đầy đủ"] --> M["🔖 BƯỚC 0<br/>Rule iLogic<br/>Ma_Hieu_TT05"]
+    M --> N["🏷️ Part Number<br/>đúng TT05<br/>Save All"]
+    N --> B["📄 Template .idw chuẩn<br/>+ hộp thoại khung tên"]
     B --> C["🔧 BƯỚC 1<br/>Rule iLogic<br/>Creat_Drawing_STV"]
+    C -. "cảnh báo<br/>mã sai TT05" .-> M
     C --> D["📚 Tập bản vẽ dựng sẵn<br/>thư mục 2D: PN tổng.idw<br/>BK · BL · BVCT"]
     D --> E["🤖 BƯỚC 2<br/>AI agent +<br/>inventor-automation-skill"]
     E --> F["✅ Bản vẽ hoàn chỉnh<br/>kích thước · dung sai<br/>nhám · YCKT · C10"]
     F --> G["🖨️ Kiểm tra, ký duyệt<br/>xuất PDF / in"]
 
     style A fill:#1F6FEB,stroke:#58A6FF,color:#FFFFFF
+    style M fill:#DA251D,stroke:#FF7B72,color:#FFFFFF
+    style N fill:#6E7681,stroke:#8B949E,color:#FFFFFF
     style B fill:#6E7681,stroke:#8B949E,color:#FFFFFF
     style C fill:#EE7600,stroke:#FFA657,color:#FFFFFF
     style D fill:#D29922,stroke:#F2CC60,color:#FFFFFF
@@ -76,8 +81,12 @@ flowchart LR
 
 | Bước | Công cụ | Việc làm | Kết quả |
 | :---: | :--- | :--- | :--- |
-| **1** | Rule `Creat_Drawing_STV.iLogicVb` | Duyệt BOM, tạo tờ, đặt hình chiếu, hình cắt, tỷ lệ, khổ giấy, bảng kê, khung tên | `2D\<PN tổng>.idw` |
+| **0** | Rule `Ma_Hieu_TT05.iLogicVb` | Cấp Part Number theo TT05 cho file chưa có mã đúng, kiểm tra mã ngành, ký hiệu sản phẩm, trùng mã, mã lệch cụm cha; ghi Part Number (không tự lưu) — xem [Mã hiệu theo TT05](#-mã-hiệu-theo-tt05) | Part Number đúng TT05 (sau khi **Save All**), báo cáo `Ma hieu TT05.txt` |
+| **1** | Rule `Creat_Drawing_STV.iLogicVb` | Kiểm tra lại mã hiệu (cảnh báo nếu còn mã sai → quay lại Bước 0), duyệt BOM, tạo tờ, đặt hình chiếu, hình cắt, tỷ lệ, khổ giấy, bảng kê, khung tên | `2D\<PN tổng>.idw` |
 | **2** | AI agent + `inventor-automation-skill` | Ghi kích thước, dung sai lắp ghép, độ nhám, GD&T, yêu cầu kỹ thuật, bổ sung hình cắt/hình trích, kiểm tra theo checklist STV C10 | Bản vẽ sẵn sàng phát hành |
+
+> [!IMPORTANT]
+> **Chạy Bước 0 trước Bước 1.** Part Number là ký hiệu trên khung tên, bảng kê và tên tờ của bản vẽ, nên phải đúng và **đã lưu** trước khi xuất. Mô hình thêm cụm hoặc chi tiết mới thì chạy lại Bước 0 (mã đã có giữ nguyên, chỉ cấp mã cho file mới), rồi mới chạy Bước 1 hoặc cập nhật bản vẽ.
 
 ---
 
@@ -112,7 +121,7 @@ flowchart LR
 | **6** | Hộp **khung tên**: tên người, ngày, đơn vị, dấu (lần sau tự điền lại) → hộp **mạch điện tử**: xác nhận file BOM, ảnh sơ đồ | Kỹ sư | |
 | **7** | Rule tạo tập bản vẽ, đọc **báo cáo** cuối (lỗi, linh kiện cần xem tên, Balloon cần đặt tay) | Rule | `2D\<PN tổng>.idw` |
 | **8** | Ghi kích thước, dung sai, nhám, YCKT — [Bước 2](#-bước-2--hoàn-thiện-bằng-inventor-automation-skill) | Kỹ sư / AI agent | Bản vẽ hoàn chỉnh |
-| **9** | Mô hình thay đổi: mở `.idw` → **Run Rule** (chế độ cập nhật) → kiểm tra → **Save** | Rule | Giữ kích thước đã ghi |
+| **9** | Mô hình thay đổi: có cụm / chi tiết mới thì chạy lại `Ma_Hieu_TT05` trên `.iam` tổng → **Save All**; rồi mở `.idw` → **Run Rule** `Creat_Drawing_STV` (chế độ cập nhật) → kiểm tra → **Save** | Kỹ sư / rule | Mã mới đúng TT05, giữ kích thước đã ghi |
 
 Hướng dẫn chi tiết từng bước: [**docs/HUONG_DAN_SU_DUNG.md**](docs/HUONG_DAN_SU_DUNG.md).
 
