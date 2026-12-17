@@ -4,7 +4,7 @@ AddReference "System.IO.Compression.FileSystem"
 AddReference "System.Xml"
 Imports System.Collections.Generic
 ' =====================================================================
-' Creat Drawing STV v1.2 by GenNhan  (Creat_Drawing_STV.iLogicVb - 12/2026)
+' Creat Drawing STV v1.3 by GenNhan  (Creat_Drawing_STV.iLogicVb - 12/2026)
 ' Xuất tập bản vẽ 2D từ file lắp tổng (.iam) đang mở, đúng phân cấp BOM:
 '
 '   BK tổng - BL tổng - BVCT của tổng - [BK cụm con - BL cụm con - BVCT của cụm con] - ...
@@ -101,6 +101,8 @@ m_DaXet.Add(oAsmDoc.FullFileName)
 LapKeHoach(oAsmDoc)
 Dim thieuIProp As System.Collections.Generic.List(Of String) = KiemTraIProp()
 If thieuIProp.Count > 0 Then m_GhiChu.Add(thieuIProp.Count & " file thiếu iProperties (ô tương ứng trên bản vẽ để trống):" & DanhSach(thieuIProp, 10))
+Dim saiMa As System.Collections.Generic.List(Of String) = KiemTraMaHieu(pnKT)
+If saiMa.Count > 0 Then m_GhiChu.Add(saiMa.Count & " mã hiệu chưa đúng Thông tư 05 (chạy rule Ma_Hieu_TT05 để cấp mã):" & DanhSach(saiMa, 10))
 
 Dim soCum As Integer = 0, soCT As Integer = 0
 For Each cv As CongViec In m_ViecLam
@@ -127,8 +129,12 @@ If HOI_XAC_NHAN Then
         hoi &= vbCrLf & "CẢNH BÁO: " & thieuIProp.Count & " file thiếu iProperties, ô tương ứng trên bản vẽ sẽ để trống:" & _
                DanhSach(thieuIProp, 12) & vbCrLf & "Nên bấm No, điền đủ (README > Chuẩn bị mô hình) rồi chạy lại." & vbCrLf
     End If
+    If saiMa.Count > 0 Then
+        hoi &= vbCrLf & "CẢNH BÁO: " & saiMa.Count & " mã hiệu chưa đúng Thông tư 05:" & DanhSach(saiMa, 8) & vbCrLf & _
+               "Nên bấm No, chạy rule Ma_Hieu_TT05 để cấp / kiểm tra mã rồi chạy lại." & vbCrLf
+    End If
     hoi &= vbCrLf & "Tiếp tục?"
-    If MessageBox.Show(hoi, TIEU_DE, MessageBoxButtons.YesNo, If(thieuIProp.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Question)) <> DialogResult.Yes Then Exit Sub
+    If MessageBox.Show(hoi, TIEU_DE, MessageBoxButtons.YesNo, If(thieuIProp.Count > 0 OrElse saiMa.Count > 0, MessageBoxIcon.Warning, MessageBoxIcon.Question)) <> DialogResult.Yes Then Exit Sub
 End If
 
 ' Đã có bản xuất trước: ghi đè / lưu bản mới (thêm ngày giờ vào tên) / dừng
@@ -285,7 +291,7 @@ End Sub
 
 
 ' ============================ CẤU HÌNH ============================
-Private TIEU_DE As String = "Creat Drawing STV v1.2 by GenNhan"     ' tên công cụ, phiên bản, tác giả: tiêu đề
+Private TIEU_DE As String = "Creat Drawing STV v1.3 by GenNhan"     ' tên công cụ, phiên bản, tác giả: tiêu đề
                                                                     ' hộp tiến trình và các hộp thoại
 ' Template chuẩn dùng cho mọi dự án (tên người nhập bằng hộp thoại). "" hoặc file không có: dùng file .idw
 ' cùng thư mục với file .iam tổng như bản 1.1.
@@ -329,6 +335,11 @@ Private IPROP_CAN As String()() = { _
     New String() {"Design Tracking Properties", "Description"}, _
     New String() {"Summary Information", "Subject"}, _
     New String() {"Design Tracking Properties", "Project"}}
+
+' Kiểm tra mã hiệu theo Thông tư 05/2026/TT-BQP (cảnh báo ở hộp xác nhận, không dừng): AA.B__B.XX...YY.ZZ,
+' mã ngành 01-19 (Phụ lục III), mọi file cùng mã ngành, ký hiệu sản phẩm, số nhóm với file lắp tổng.
+' Cấp mã / kiểm tra đầy đủ (vị trí trong cây, trùng mã): rule Ma_Hieu_TT05.iLogicVb
+Private KIEM_TRA_MA_HIEU As Boolean = True
 
 ' Phân loại theo Part Number
 Private DUOI_CUM As String = ".00"              ' PN kết thúc bằng đuôi này = cụm có bảng kê + bản vẽ lắp
@@ -929,6 +940,41 @@ Function KiemTraIProp() As System.Collections.Generic.List(Of String)
         If thieu.Count = 0 Then Continue For
         Dim pn As String = LayIProp(d.PropertySets, "Design Tracking Properties", "Part Number")
         kq.Add(If(pn = "", "", pn & " ") & "(" & System.IO.Path.GetFileName(d.FullFileName) & "): " & String.Join(", ", thieu))
+    Next
+    Return kq
+End Function
+
+' Mã hiệu (Part Number) các file sẽ có bản vẽ so với Thông tư 05 và mã của file lắp tổng (cùng AA, ký hiệu sản
+' phẩm, số nhóm): "<PN> (<file>): lý do". Bản rút gọn; đầy đủ ở rule Ma_Hieu_TT05 (giữ 2 rule cùng cấu trúc mã).
+Function KiemTraMaHieu(pnTong As String) As System.Collections.Generic.List(Of String)
+    Dim kq As New System.Collections.Generic.List(Of String)
+    If Not KIEM_TRA_MA_HIEU Then Return kq
+    Dim re As New System.Text.RegularExpressions.Regex("^(\d{2})\.([^.\s]+)((?:\.\d{2,3})+)$")
+    Dim mt As System.Text.RegularExpressions.Match = re.Match(pnTong)
+    If Not mt.Success Then
+        kq.Add(pnTong & " (file lắp tổng): không đúng cấu trúc AA.<ký hiệu sản phẩm>.XX...YY.ZZ")
+        Return kq
+    End If
+    Dim aa As Integer = CInt(mt.Groups(1).Value)
+    If aa < 1 OrElse aa > 19 Then kq.Add(pnTong & " (file lắp tổng): mã ngành " & mt.Groups(1).Value & " không có trong Phụ lục III (01-19)")
+    Dim kh As String = mt.Groups(2).Value
+    If System.Text.RegularExpressions.Regex.IsMatch(kh, "[^A-Z0-9Đ\-]") Then kq.Add(pnTong & " (file lắp tổng): ký hiệu " & kh & " ngoài chữ in hoa, số, gạch nối")
+    Dim soNhom As Integer = mt.Groups(3).Value.Split("."c).Length - 1
+    Dim daXet As New System.Collections.Generic.HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+    For Each cv As CongViec In m_ViecLam
+        If Not daXet.Add(cv.Doc.FullFileName) Then Continue For
+        Dim pn As String = LayIProp(cv.Doc.PropertySets, "Design Tracking Properties", "Part Number")
+        If pn = pnTong Then Continue For
+        Dim m As System.Text.RegularExpressions.Match = re.Match(pn)
+        Dim lyDo As String = ""
+        If Not m.Success Then
+            lyDo = "không đúng cấu trúc mã"
+        ElseIf m.Groups(1).Value <> mt.Groups(1).Value OrElse m.Groups(2).Value <> kh Then
+            lyDo = "khác mã sản phẩm " & mt.Groups(1).Value & "." & kh
+        ElseIf m.Groups(3).Value.Split("."c).Length - 1 <> soNhom Then
+            lyDo = "số nhóm số hiệu khác file lắp tổng (" & soNhom & ")"
+        End If
+        If lyDo <> "" Then kq.Add(pn & " (" & System.IO.Path.GetFileName(cv.Doc.FullFileName) & "): " & lyDo)
     Next
     Return kq
 End Function

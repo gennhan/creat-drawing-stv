@@ -35,7 +35,7 @@
 2. Tab **Manage** → nhóm **iLogic** → **iLogic Browser**.
 3. Chọn thẻ **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb`.
 
-Rule nằm trong danh sách External Rules ở mọi lần mở Inventor sau đó.
+Rule nằm trong danh sách External Rules ở mọi lần mở Inventor sau đó. Thêm cả `Ma_Hieu_TT05.iLogicVb` nếu muốn rule tự cấp Part Number theo Thông tư 05 (xem [MA_HIEU_TT05.md](MA_HIEU_TT05.md)).
 
 ### Cách B — Đặt vào thư mục External Rules dùng chung
 
@@ -76,7 +76,7 @@ D:\Du_an\Coc_nhiet_luong\
 
 | iProperty | Thẻ trong hộp iProperties | Áp dụng | Ví dụ | Hiện ở đâu |
 | :--- | :--- | :--- | :--- | :--- |
-| **Part Number** | Project | Mọi file có bản vẽ | `25.TB-MP-HLCTĐK.01.02.00.00` | Ký hiệu khung tên, bảng kê, tên tờ. Cụm / mạch: đuôi `.00` |
+| **Part Number** | Project | Mọi file có bản vẽ | `AA.TB-MP-HLCTĐK.01.02.00.00` | Ký hiệu khung tên, bảng kê, tên tờ. Cụm / mạch: đuôi `.00` |
 | **Comments** | Summary | Mọi file có bản vẽ | `Hộp điều khiển trung gian` | Tên gọi trong bảng kê, tên tờ. Mạch: bắt đầu *Mạch* |
 | **Description** | Project | Mọi file có bản vẽ | `Hộp điều khiển trung gian` | Tên gọi dự phòng; ô mô tả (tùy template) |
 | **Subject** | Summary | Mọi file có bản vẽ | `HỘP ĐIỀU KHIỂN TRUNG GIAN` | Ô tên lớn của khung tên; dòng *TÀI LIỆU* của bảng kê |
@@ -84,6 +84,9 @@ D:\Du_an\Coc_nhiet_luong\
 | **Material** | Physical | Chi tiết `.ipt` | `Hợp kim nhôm 6061` | Ô vật liệu bản vẽ chi tiết (không để *Generic*) |
 
 Chi tiết mua (*Purchased*, không Part Number, Content Center) không có bản vẽ nên không cần các iProperty trên.
+
+> [!TIP]
+> **Part Number theo Thông tư 05** (`AA.B__B.XX.XX.YY.ZZ`, `AA` là mã ngành Phụ lục III): mở `.iam` tổng → chạy rule `Ma_Hieu_TT05` để cấp mã cho mọi cụm, chi tiết, mạch chưa có mã đúng (mã đã có giữ nguyên), rồi **Save All**. Cách đặt mã và các trường hợp đặc biệt: [MA_HIEU_TT05.md](MA_HIEU_TT05.md).
 
 ### 3.3. Cấu trúc BOM
 
@@ -110,7 +113,7 @@ Mỗi mạch cần 3 nguồn. Rule tự tìm, rồi hiện hộp thoại *Mạch
 
 #### Mô hình mạch
 
-- **Part Number** đuôi `.00`, ví dụ `25.TB-MP-HLCTĐK.01.02.01.00`. Tấm mạch tự mang PN `.01`.
+- **Part Number** đuôi `.00`, ví dụ `AA.TB-MP-HLCTĐK.01.02.01.00`. Tấm mạch tự mang PN `.01`.
 - **Comments** (hoặc *Description*) bắt đầu bằng **Mạch** / **PCB**, ví dụ `Mạch TBTT.01`. Phần sau chữ *Mạch* (`TBTT.01`) là **mã mạch** dùng để tìm thư mục nguồn.
 - **Subject**: tên hiện ở khung tên (`MẠCH TBTT.01`); **Project**: tên cụm cha ở ô trên cùng khung tên bản vẽ lắp.
 - Tấm mạch = linh kiện mỏng (dày ≤ 6 mm) có diện tích lớn nhất; linh kiện tên `Board…` (Altium) được ưu tiên. Mặt có nhiều linh kiện là *mặt trên*.
@@ -184,12 +187,12 @@ Tên tiếng Việt suy theo chữ đầu ký hiệu: `R` điện trở, `C` t�
 | :--- | :--- | :--- |
 | **Chọn template** *(chỉ khi có nhiều `.idw`)* | Danh sách file `.idw` trong thư mục | Chọn file mẫu |
 | **Thiếu Part Number tổng** *(nếu có)* | File lắp tổng chưa có PN hoặc không đuôi `.00` | Rule dừng: điền PN rồi chạy lại |
-| **Xác nhận** | Template dùng; số cụm lắp, số bản vẽ chi tiết, số mạch; số dòng sản phẩm mua và chi tiết tiêu chuẩn không xuất 2D; nơi lưu; **cảnh báo file thiếu iProperties** | **Yes** chạy · **No** dừng (nên chọn khi có cảnh báo) |
+| **Xác nhận** | Template dùng; số cụm lắp, số bản vẽ chi tiết, số mạch; số dòng sản phẩm mua và chi tiết tiêu chuẩn không xuất 2D; nơi lưu; **cảnh báo file thiếu iProperties** và **mã hiệu chưa đúng Thông tư 05** | **Yes** chạy · **No** dừng (nên chọn khi có cảnh báo) |
 | **Đã có bản xuất** *(nếu có)* | Thư mục `2D` đã có `<PN tổng>.idw` | **Yes** ghi đè · **No** lưu bản mới thêm `_yyyyMMdd_HHmm` · **Cancel** dừng |
 | **Khung tên** | Tên người theo 6 chức danh, ngày, đơn vị (2 dòng), 3 ô dấu (A, T, B, I). Lần đầu điền sẵn chữ của template, lần sau điền lại giá trị đã nhập cho dự án | **OK** · **Hủy** dừng |
 | **Mạch điện tử** *(nếu có mạch)* | Mỗi mạch: file BOM Altium và các ảnh sơ đồ rule tự tìm được; nút `...` để chọn lại | **OK** · **Hủy** dừng |
 
-4. Hộp tiến trình **Creat Drawing STV v1.2 by GenNhan** hiện từng mục `(i/n) <Part Number> <tên file>`.
+4. Hộp tiến trình **Creat Drawing STV v1.3 by GenNhan** hiện từng mục `(i/n) <Part Number> <tên file>`.
 5. **Báo cáo** cuối gồm: thời gian chạy; số tờ bảng kê, bản vẽ lắp, bản vẽ chi tiết; số tờ A3 ngang, số tờ có hình cắt; số lỗi; file đã lưu; tối đa 25 ghi chú.
 
 > [!NOTE]
@@ -289,7 +292,7 @@ Ví dụ thường gặp:
 | Cho phép tỷ lệ 1:2.5 | Thêm `1 / 2.5` vào `TY_LE_CHUAN` (giữ thứ tự từ lớn đến nhỏ) |
 | Cụm dùng đuôi Part Number khác | `DUOI_CUM = ".000"` |
 | Xuất thêm DWG | `XUAT_DWG = True` |
-| Đổi tiêu đề, phiên bản trên hộp thoại | `TIEU_DE = "Creat Drawing STV v1.2 by GenNhan"` |
+| Đổi tiêu đề, phiên bản trên hộp thoại | `TIEU_DE = "Creat Drawing STV v1.3 by GenNhan"` |
 
 ---
 

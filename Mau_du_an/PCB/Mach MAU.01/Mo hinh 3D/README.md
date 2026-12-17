@@ -12,7 +12,7 @@ Mo hinh 3D\
 
 | iProperty | Giá trị | Ví dụ |
 | :--- | :--- | :--- |
-| **Part Number** | PN mạch, đuôi `.00` | `25.TB-MP-HLCTĐK.01.02.01.00` |
+| **Part Number** | PN mạch, đuôi `.00` | `AA.TB-MP-HLCTĐK.01.02.01.00` |
 | **Comments** | Bắt đầu bằng **Mạch** + mã mạch | `Mạch TBTT.01` |
 | **Subject** | Tên hiện ở khung tên | `MẠCH TBTT.01` |
 | **Project** | Tên cụm cha (ô trên cùng khung tên BL) | `HỘP ĐIỀU KHIỂN TRUNG GIAN` |

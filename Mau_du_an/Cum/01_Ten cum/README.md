@@ -4,8 +4,8 @@
 
 | File | Part Number | Comments | Rule tạo |
 | :--- | :--- | :--- | :--- |
-| `<PN cụm> - <Tên cụm>.iam` | đuôi `.00`, ví dụ `25.XX.01.02.00.00` | `Hộp điều khiển trung gian` | BK + BL |
-| `<PN> - <Tên chi tiết>.ipt` (mỗi chi tiết gia công) | `25.XX.01.02.00.01`, `.02`… | `Thân hộp` | Bản vẽ chi tiết |
+| `<PN cụm> - <Tên cụm>.iam` | đuôi `.00`, ví dụ `AA.XX.01.02.00.00` | `Hộp điều khiển trung gian` | BK + BL |
+| `<PN> - <Tên chi tiết>.ipt` (mỗi chi tiết gia công) | `AA.XX.01.02.00.01`, `.02`… | `Thân hộp` | Bản vẽ chi tiết |
 | Chi tiết mua, vít, Content Center | để trống / BOM *Purchased* | `Vít M4x10` | Dòng *SẢN PHẨM MUA* |
 | Mô hình mạch (nếu cụm có mạch) | đặt ở `PCB\Mach <mã>\Mo hinh 3D\`, chỉ **lắp** vào cụm này | | Bộ bản vẽ mạch |
 

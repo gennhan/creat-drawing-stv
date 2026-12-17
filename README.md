@@ -8,7 +8,7 @@
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/Version-v1.2-2EA043?style=for-the-badge" alt="Version v1.2" />
+  <img src="https://img.shields.io/badge/Version-v1.3-2EA043?style=for-the-badge" alt="Version v1.3" />
   <img src="https://img.shields.io/badge/Autodesk_Inventor-2021%2B-EE7600?style=for-the-badge&logo=autodesk&logoColor=white" alt="Autodesk Inventor 2021+" />
   <img src="https://img.shields.io/badge/iLogic-VB.NET-8957E5?style=for-the-badge" alt="iLogic VB.NET" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" /></a>
@@ -43,6 +43,8 @@
 - **Bản vẽ lắp (BL)** cho mỗi cụm, khổ A3 ngang.
 - **Bản vẽ chi tiết (BVCT)** cho mỗi chi tiết cần gia công, khổ A4 đứng (tự đổi A3 ngang khi cần).
 - **Bộ bản vẽ mạch điện tử** cho mỗi mạch: BK, BL, bảng thống kê linh kiện (KM, từ BOM Altium), sơ đồ nguyên lý (BS), tấm mạch 3 tờ — xem [Mạch điện tử](#-mạch-điện-tử).
+
+Rule đi kèm [`Ma_Hieu_TT05.iLogicVb`](Ma_Hieu_TT05.iLogicVb) **cấp và kiểm tra Part Number** theo Thông tư 05/2026/TT-BQP trước khi xuất — xem [Mã hiệu theo Thông tư 05](#-mã-hiệu-theo-thông-tư-05).
 
 Mỗi bản vẽ có sẵn **3 hình chiếu** (đứng, bằng, cạnh là **hình cắt A-A**), **tỷ lệ chuẩn** và **khung tên đã điền**. Kỹ sư chỉ còn việc ghi kích thước, dung sai, độ nhám. Phần này có thể giao tiếp cho AI agent dùng [**Inventor Automation Skill**](https://github.com/gennhan/inventor-automation-skill) (xem [Bước 2](#-bước-2--hoàn-thiện-bằng-inventor-automation-skill)).
 
@@ -92,6 +94,7 @@ flowchart LR
 | **Xuất file** | Lưu `<PN tổng>.idw` vào thư mục `2D` cạnh file `.iam`; hỏi ghi đè hoặc lưu bản mới; tùy chọn xuất DWG |
 | **Mạch điện tử** | Tên gọi bắt đầu bằng *Mạch* / *PCB*: bộ BK · BL · KM · BS · tấm mạch (3 tờ) như mẫu CAD; KM đọc BOM Altium, BS chèn ảnh sơ đồ; không xuất bản vẽ linh kiện |
 | **Cập nhật** | Chạy rule khi đang mở file `.idw`: giữ nguyên tờ đã ghi kích thước, làm lại bảng kê (Balloon đổi số theo), thêm Balloon và tờ mới đúng vị trí — xem [Cập nhật bản vẽ](#-cập-nhật-bản-vẽ-đã-xuất) |
+| **Mã hiệu TT05** | Rule `Ma_Hieu_TT05`: cấp Part Number `AA.B__B.XX.XX.YY.ZZ` theo vị trí trong BOM (không đánh lại mã đã có), kiểm tra mã ngành, ký hiệu sản phẩm, trùng mã; rule xuất bản vẽ cảnh báo mã sai trước khi xuất |
 
 ---
 
@@ -99,9 +102,9 @@ flowchart LR
 
 | Bước | Việc làm | Ai / công cụ | Kết quả |
 | :---: | :--- | :--- | :--- |
-| **0** | Cài rule (một lần): **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb`. Kiểm tra `TEMPLATE_CHUAN` trỏ đúng template chuẩn ([`Template/STV-Inventor 2021.idw`](Template/README.md)) | Kỹ sư | Rule có trong iLogic Browser |
+| **0** | Cài rule (một lần): **Manage** → **iLogic Browser** → **External Rules** → chuột phải → **Add External Rule** → chọn `Creat_Drawing_STV.iLogicVb` (và `Ma_Hieu_TT05.iLogicVb`). Kiểm tra `TEMPLATE_CHUAN` trỏ đúng template chuẩn ([`Template/STV-Inventor 2021.idw`](Template/README.md)) | Kỹ sư | Rule có trong iLogic Browser |
 | **1** | Tổ chức thư mục dự án theo [`Mau_du_an/`](Mau_du_an/README.md): `.iam` tổng ở gốc, cụm trong `Cum\`, mạch điện tử trong `PCB\Mach <mã>\` (BOM, ảnh sơ đồ, mô hình). Thư mục dự án nằm trong workspace của Project (`.ipj`) | Kỹ sư | Không có file *missing* |
-| **2** | **Đánh Part Number đầy đủ** cho file lắp tổng và mọi cụm, chi tiết, mạch — xem [Yêu cầu bắt buộc](#-yêu-cầu-bắt-buộc-trước-khi-chạy-rule) | Kỹ sư | BOM đúng phân cấp |
+| **2** | **Đánh Part Number đầy đủ** cho file lắp tổng và mọi cụm, chi tiết, mạch: chạy rule `Ma_Hieu_TT05` để cấp mã theo Thông tư 05, hoặc điền tay — xem [Mã hiệu theo Thông tư 05](#-mã-hiệu-theo-thông-tư-05) | Kỹ sư / rule | BOM đúng phân cấp |
 | **3** | **Điền iProperties**: Comments, Description, Subject, Project (mọi file có bản vẽ), Material (chi tiết `.ipt`) | Kỹ sư | Khung tên, bảng kê đầy đủ |
 | **4** | Mở **file `.iam` tổng** → chuột phải `Creat_Drawing_STV` → **Run Rule** | Rule | Kiểm tra PN tổng, iProperties |
 | **5** | Hộp **xác nhận**: số cụm, chi tiết, mạch, nơi lưu và **cảnh báo file thiếu iProperties** — thiếu thì bấm **No**, điền đủ rồi chạy lại | Kỹ sư | |
@@ -117,7 +120,7 @@ Hướng dẫn chi tiết từng bước: [**docs/HUONG_DAN_SU_DUNG.md**](docs/H
 ## ✅ Yêu cầu bắt buộc trước khi chạy rule
 
 > [!IMPORTANT]
-> **File lắp tổng phải có Part Number đầy đủ** (đuôi `.00`, ví dụ `25.TB-MP-HLCTĐK.00.00.00.00`) trước khi chạy rule. Thiếu hoặc sai đuôi, rule **dừng ngay** và báo cần điền. Part Number tổng là ký hiệu của bảng kê, bản vẽ lắp tổng và tên file xuất `2D\<PN tổng>.idw`.
+> **File lắp tổng phải có Part Number đầy đủ** (đuôi `.00`, ví dụ `AA.TB-MP-HLCTĐK.00.00.00.00`, `AA` là mã ngành theo Phụ lục III Thông tư 05) trước khi chạy rule. Thiếu hoặc sai đuôi, rule **dừng ngay** và báo cần điền. Part Number tổng là ký hiệu của bảng kê, bản vẽ lắp tổng và tên file xuất `2D\<PN tổng>.idw`.
 
 Mọi file sẽ có bản vẽ (file lắp tổng, cụm, chi tiết, mạch) phải điền **đầy đủ** các iProperty sau. Rule kiểm tra trước khi xuất: file nào thiếu được liệt kê trong hộp xác nhận (và báo cáo cuối) — ô tương ứng trên bản vẽ sẽ để trống nếu vẫn chạy tiếp.
 
@@ -134,7 +137,7 @@ Ví dụ cho một cụm:
 
 | iProperty | Giá trị |
 | :--- | :--- |
-| Part Number | `25.TB-MP-HLCTĐK.01.02.00.00` |
+| Part Number | `AA.TB-MP-HLCTĐK.01.02.00.00` |
 | Comments | `Hộp điều khiển trung gian` |
 | Description | `Hộp điều khiển trung gian` |
 | Subject | `HỘP ĐIỀU KHIỂN TRUNG GIAN` |
@@ -192,6 +195,20 @@ Ví dụ:
 
 > [!NOTE]
 > **Mạch điện tử**: file `.iam` (hoặc `.ipt`) có đuôi `.00` mà *Comments* hoặc *Description* bắt đầu bằng **Mạch** / **PCB** (ví dụ `Mạch TBTT.01`) có **bộ bản vẽ mạch** (xem [Mạch điện tử](#-mạch-điện-tử)), không xuất bản vẽ chi tiết các linh kiện bên trong (Board, R1, C3…). Trong bảng kê của cụm cha, mạch nằm ở nhóm *ĐƠN VỊ LẮP*. Đổi chữ nhận diện ở `MACH_TU_KHOA`.
+
+### 🏷️ Mã hiệu theo Thông tư 05
+
+Part Number theo Điều 16, 17 Thông tư 05/2026/TT-BQP: `AA.B__B.XXX.YYY.ZZZ` — mã ngành (Phụ lục III, `01`–`19`), ký hiệu sản phẩm (chữ in hoa, số, gạch nối, tối đa 12 ký tự), các nhóm số hiệu tổ hợp, đơn vị lắp (1 nhóm), chi tiết. Tờ bản vẽ của cụm có nhóm cuối `00`, khớp đuôi `.00` của rule.
+
+| Part Number (2 nhóm tổ hợp) | Vai trò |
+| :--- | :--- |
+| `10.SPL-30.00.00.00.00` | Sản phẩm (`.iam` tổng) |
+| `10.SPL-30.01.00.00.00` / `10.SPL-30.01.02.00.00` | Tổ hợp tầng 1 / tầng 2 |
+| `10.SPL-30.01.02.05.00` | Đơn vị lắp (cụm, mạch điện tử) |
+| `10.SPL-30.01.02.05.03` | Chi tiết của đơn vị lắp |
+| `10.SPL-30.01.00.00.07` | Chi tiết nằm thẳng trong tổ hợp |
+
+Rule **`Ma_Hieu_TT05`** (mở `.iam` tổng → Run Rule) cấp mã cho file chưa có mã đúng theo vị trí trong BOM — **không đánh lại mã đã có**, số mới là số lớn nhất trong nhóm + 1 — và kiểm tra mã ngành, ký hiệu sản phẩm, trùng mã, mã lệch cụm cha. Rule ghi Part Number nhưng không lưu; báo cáo đầy đủ ở `Ma hieu TT05.txt` cạnh `.iam` tổng. Chi tiết, các điểm Thông tư chưa rõ và cách xử lý: [**docs/MA_HIEU_TT05.md**](docs/MA_HIEU_TT05.md).
 
 ---
 
@@ -395,6 +412,7 @@ Mọi tùy chọn nằm ở phần `CẤU HÌNH` đầu file rule, mỗi dòng c
 | `KT_CHUC_DANH` | `{"C.N.N.V", "Tổ trưởng", …, "Vẽ"}` | Nhãn chức danh trong khung tên |
 | `THU_MUC_XUAT` | `"2D"` | Thư mục con cạnh `.iam` hoặc đường dẫn đầy đủ |
 | `DUOI_CUM` | `".00"` | Đuôi Part Number của cụm có bảng kê + bản vẽ lắp |
+| `KIEM_TRA_MA_HIEU` | `True` | Cảnh báo file có mã sai Thông tư 05 ở hộp xác nhận |
 | `TY_LE_CHUAN` | `{10, 5, 2, 1, 1/2, 1/5 …}` | Dãy tỷ lệ được phép dùng |
 | `BVL_A3_NGANG` | `True` | Bản vẽ lắp luôn A3 ngang |
 | `HINH_CAT_CANH` | `True` | Hình chiếu cạnh là hình cắt A-A |
@@ -422,6 +440,7 @@ Cuối mỗi lần chạy, rule hiện **báo cáo** gồm số tờ, số lỗi
 | *Không có file template .idw trong thư mục…* | Chưa chép template cạnh `.iam` | Chép file mẫu từ [`Template/`](Template/README.md) |
 | *Template thiếu sheet "…"* | Tên sheet mẫu sai | Đổi tên sheet thành `Bang ke`, `Ban ve lap`, `BVCT` |
 | *… có đuôi .00 nhưng là chi tiết (.ipt)* | Part Number của chi tiết đặt nhầm đuôi cụm | Sửa Part Number |
+| *… mã hiệu chưa đúng Thông tư 05* | Mã sai cấu trúc, khác mã ngành / ký hiệu / số nhóm của file lắp tổng | Bấm **No**, chạy `Ma_Hieu_TT05`, đọc `Ma hieu TT05.txt` |
 | *Đã bật Structured BOM cho …* | Cụm chưa bật Structured BOM | Bình thường; Inventor sẽ hỏi lưu file `.iam` khi đóng |
 | *Parts List không có cột "vi tri"* | Style Parts List đặt tên cột khác | Sửa các biến `BK_COT_*` |
 | *không tạo được hình cắt …, dùng hình chiếu cạnh* | Đường cắt giữa không cắt qua vật liệu | Tự thêm hình cắt phù hợp ở Bước 2 |
@@ -436,14 +455,19 @@ Thêm câu hỏi thường gặp: [**docs/HUONG_DAN_SU_DUNG.md**](docs/HUONG_DAN
 
 ```text
 creat-drawing-stv/
-├── Creat_Drawing_STV.iLogicVb     # Rule iLogic chính (v1.2)
+├── Creat_Drawing_STV.iLogicVb     # Rule iLogic chính (v1.3)
+├── Ma_Hieu_TT05.iLogicVb          # Rule cấp / kiểm tra mã hiệu theo Thông tư 05 (v1.0)
 ├── README.md                      # Tài liệu này
 ├── CHANGELOG.md                   # Lịch sử phiên bản
 ├── LICENSE                        # Giấy phép MIT
 ├── docs/
 │   ├── HUONG_DAN_SU_DUNG.md       # Hướng dẫn sử dụng chi tiết
 │   ├── CAU_HINH.md                # Tra cứu toàn bộ biến cấu hình
+│   ├── MA_HIEU_TT05.md            # Mã hiệu theo Thông tư 05: cấu trúc, thuật toán, rule Ma_Hieu_TT05
 │   └── images/                    # Ảnh minh họa cho tài liệu
+├── test/
+│   ├── chay_kiem_thu.ps1          # Kiểm thử phần lõi Ma_Hieu_TT05 ngoài Inventor (vbc.exe)
+│   └── Ma_Hieu_TT05_test.vb
 ├── Template/
 │   └── README.md                  # Yêu cầu template; nơi đặt các bản vẽ mẫu .idw
 ├── Mau_du_an/                     # Bộ thư mục dự án mẫu: cần file gì, đặt ở đâu (README từng cấp)
@@ -456,6 +480,8 @@ creat-drawing-stv/
 ## 📌 Lộ trình
 
 - [x] **v1.0** — Bảng kê chia nhóm bằng Parts List, 3 hình chiếu với hình cắt A-A, tỷ lệ chuẩn TCVN 7286, bản vẽ lắp A3 ngang, bố trí tránh khung tên và ghi chú.
+- [x] **v1.3** — Mã hiệu theo Thông tư 05/2026/TT-BQP: rule `Ma_Hieu_TT05` cấp / kiểm tra Part Number.
+- [ ] Chạy thử bước **ghi** Part Number của `Ma_Hieu_TT05` trên dự án thật (phần tính mã đã chạy thử ở chế độ giả lập).
 - [ ] Bộ template mẫu trong thư mục [`Template/`](Template/README.md).
 - [ ] Ảnh minh họa kết quả trong `docs/images/`.
 - [ ] Không cắt dọc chi tiết tiêu chuẩn (bu lông, đai ốc, trục đặc) trong hình cắt bản vẽ lắp.

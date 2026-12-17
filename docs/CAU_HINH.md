@@ -8,7 +8,7 @@ Mọi biến nằm ở phần `' ===== CẤU HÌNH =====` đầu file [`Creat_Dr
 
 | Biến | Mặc định | Ý nghĩa |
 | :--- | :--- | :--- |
-| `TIEU_DE` | `"Creat Drawing STV v1.2 by GenNhan"` | Tiêu đề hộp tiến trình và các hộp thoại (tên công cụ, phiên bản, tác giả) |
+| `TIEU_DE` | `"Creat Drawing STV v1.3 by GenNhan"` | Tiêu đề hộp tiến trình và các hộp thoại (tên công cụ, phiên bản, tác giả) |
 | `TEMPLATE_CHUAN` | `"…\Template\STV-Inventor 2021.idw"` | Template dùng cho mọi dự án. `""` hoặc file không tồn tại: dùng file `.idw` cạnh `.iam` tổng (nhiều file thì hỏi chọn) |
 | `HOI_XAC_NHAN` | `True` | Hỏi xác nhận trước khi xuất (báo số tờ sẽ tạo) |
 | `SHEET_BANG_KE` | `"Bang ke"` | Tên sheet mẫu bảng kê trong template |
@@ -50,6 +50,7 @@ Hộp thoại hỏi khi chạy rule. Giá trị ghi vào iProperty Custom của 
 | :--- | :--- | :--- |
 | `KIEM_TRA_IPROP` | `True` | Kiểm tra trước khi xuất: file lắp tổng thiếu Part Number / không đuôi `DUOI_CUM` thì dừng; file thiếu iProperty (`IPROP_CAN`, Material với chi tiết) thì cảnh báo ở hộp xác nhận và báo cáo |
 | `IPROP_CAN` | Part Number, Comments, Description, Subject, Project | Các iProperty bắt buộc với mọi file có bản vẽ (`{PropertySet, tên}`) |
+| `KIEM_TRA_MA_HIEU` | `True` | Kiểm tra rút gọn mã hiệu theo Thông tư 05: file lắp tổng `AA.B__B.XX…` với mã ngành `01`–`19`; file có bản vẽ sai cấu trúc, khác mã ngành / ký hiệu sản phẩm / số nhóm của file lắp tổng → cảnh báo ở hộp xác nhận và báo cáo (không dừng). Cấp mã và kiểm tra đầy đủ: rule `Ma_Hieu_TT05`, cấu hình xem [MA_HIEU_TT05.md](MA_HIEU_TT05.md#6-cấu-hình) |
 | `DUOI_CUM` | `".00"` | Part Number của file `.iam` kết thúc bằng đuôi này là cụm có bảng kê + bản vẽ lắp |
 | `CHI_TIET_TRUOC_CUM_CON` | `False` | `False`: theo thứ tự bảng kê: BK → BL của cụm → các đơn vị lắp (mỗi cái kèm toàn bộ bản vẽ của nó, kể cả mạch điện tử) → các chi tiết. `True`: chi tiết của cụm trước, cụm con sau (bản 1.0–1.2) |
 | `SAP_XEP_THEO_PN` | `True` | `True`: trong mỗi cụm xếp theo Part Number. `False`: theo số vị trí trong BOM |

@@ -5,12 +5,12 @@ Mỗi cụm cấp 1 một thư mục `<STT>_<Tên cụm>`, ví dụ `01_Cot truy
 ```text
 Cum\
 └── 01_<Tên cụm>\
-    ├── 25.XX.01.00.00.00 - <Tên cụm>.iam          ← cụm (đuôi .00): BK + BL
-    ├── 25.XX.01.00.00.01 - <Tên chi tiết>.ipt     ← bản vẽ chi tiết
-    ├── 25.XX.01.00.00.02 - <Tên chi tiết>.ipt
+    ├── AA.XX.01.00.00.00 - <Tên cụm>.iam          ← cụm (đuôi .00): BK + BL
+    ├── AA.XX.01.00.00.01 - <Tên chi tiết>.ipt     ← bản vẽ chi tiết
+    ├── AA.XX.01.00.00.02 - <Tên chi tiết>.ipt
     ├── Vit M4x10.ipt                              ← Content Center / mua: không xuất 2D
     └── 01.01_<Tên cụm con>\
-        └── 25.XX.01.01.00.00 - <Tên cụm con>.iam
+        └── AA.XX.01.01.00.00 - <Tên cụm con>.iam
 ```
 
 ## iProperties cần điền

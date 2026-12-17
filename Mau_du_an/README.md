@@ -40,21 +40,25 @@ Bộ khung thư mục chuẩn cho một dự án dùng rule [`Creat_Drawing_STV`
 | Thư mục dự án | Mã dự án, không dấu | `HS-19102026` |
 | Thư mục cụm | `<STT>_<Tên cụm không dấu>` theo thứ tự trong cụm tổng | `01_Hop dieu khien` |
 | Thư mục mạch | `Mach <mã mạch>`, mã = phần sau chữ *Mạch* trong Comments | `Mach TBTT.01` |
-| File mô hình | `<Part Number> - <Tên gọi>` (rule không bắt buộc, nhưng dễ tra) | `25.TB-MP-HLCTĐK.01.02.00.01 - Than hop.ipt` |
+| File mô hình | `<Part Number> - <Tên gọi>` (rule không bắt buộc, nhưng dễ tra) | `AA.TB-MP-HLCTĐK.01.02.00.01 - Than hop.ipt` |
 | Ảnh sơ đồ | Số trang 2 chữ số, xếp theo tên = thứ tự tờ BS | `01.jpg`, `02.jpg` |
 
 Tên thư mục nên **không dấu**: rule so khớp bỏ dấu nên có dấu vẫn chạy, nhưng tránh lỗi khi chép qua máy / phần mềm khác.
 
-## Part Number (phân cấp 4 bậc)
+## Part Number (phân cấp 4 bậc, theo Thông tư 05)
+
+`AA` là **mã ngành** theo Phụ lục III Thông tư 05/2026/TT-BQP (`01`–`19`, ví dụ `10` Súng pháo, `15` Thông tin); `TB-MP-HLCTĐK` là ký hiệu sản phẩm (tối đa 12 ký tự). Bốn nhóm số = tổ hợp tầng 1, tổ hợp tầng 2, đơn vị lắp, chi tiết.
 
 ```text
-25.TB-MP-HLCTĐK.00.00.00.00   sản phẩm (.iam tổng)              → BK + BL
-25.TB-MP-HLCTĐK.01.00.00.00   cụm cấp 1 (.iam, đuôi .00)        → BK + BL
-25.TB-MP-HLCTĐK.01.02.00.00   cụm cấp 2 (.iam, đuôi .00)        → BK + BL
-25.TB-MP-HLCTĐK.01.02.00.01   chi tiết (.ipt)                   → bản vẽ chi tiết
-25.TB-MP-HLCTĐK.01.02.01.00   mạch điện tử (.iam/.ipt, .00)     → BK, BL, KM, BS
-25.TB-MP-HLCTĐK.01.02.01.01   tấm mạch (rule tự đặt)            → 3 tờ tấm mạch
+AA.TB-MP-HLCTĐK.00.00.00.00   sản phẩm (.iam tổng)              → BK + BL
+AA.TB-MP-HLCTĐK.01.00.00.00   cụm cấp 1 = tổ hợp tầng 1         → BK + BL
+AA.TB-MP-HLCTĐK.01.02.00.00   cụm cấp 2 = tổ hợp tầng 2         → BK + BL
+AA.TB-MP-HLCTĐK.01.02.00.01   chi tiết (.ipt)                   → bản vẽ chi tiết
+AA.TB-MP-HLCTĐK.01.02.01.00   mạch điện tử = đơn vị lắp (.00)   → BK, BL, KM, BS
+AA.TB-MP-HLCTĐK.01.02.01.01   tấm mạch (rule tự đặt)            → 3 tờ tấm mạch
 ```
+
+Không cần đánh tay: chạy rule [`Ma_Hieu_TT05`](../Ma_Hieu_TT05.iLogicVb) trên `.iam` tổng để cấp mã cho mọi file chưa có mã đúng — xem [docs/MA_HIEU_TT05.md](../docs/MA_HIEU_TT05.md).
 
 ## Kiểm tra trước khi chạy rule
 

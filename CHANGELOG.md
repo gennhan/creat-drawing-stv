@@ -2,6 +2,26 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 
+## 1.3 — 2026-12-16
+
+### Thêm
+
+- **Rule `Ma_Hieu_TT05.iLogicVb`** (v1.0): cấp và kiểm tra Part Number theo Thông tư 05/2026/TT-BQP (Điều 16, 17, Phụ lục III), cấu trúc `AA.B__B.XXX.YYY.ZZZ`.
+  - Cấp mã theo vị trí trong Structured BOM: cụm trong sản phẩm / tổ hợp là tổ hợp tầng kế tiếp, cụm trong tổ hợp tầng cuối là đơn vị lắp, `.ipt` và cụm hàn là chi tiết (nằm thẳng trong tổ hợp thì `YYY = 00`); ép vai trò bằng iProperty Custom `TT05 Vai trò`.
+  - **Không đánh lại mã đã đúng**; số mới = số lớn nhất trong nhóm + 1. Mã đúng mà lệch cụm cha chỉ cảnh báo.
+  - Kiểm tra mã ngành (`01`–`19`), ký hiệu sản phẩm (chữ in hoa, số, gạch nối, tối đa 12 ký tự, không kể phần cải tiến `M`), số nhóm, số chữ số, trùng mã giữa hai file; cụm nằm trong đơn vị lắp báo lỗi.
+  - File lắp tổng chưa có mã: hỏi mã ngành (liệt kê Phụ lục III) và ký hiệu sản phẩm (gợi ý từ tên gọi).
+  - Không cấp mã cho sản phẩm mua, Content Center, linh kiện trong mạch điện tử; giữ chỗ mã tấm mạch `.01`. Không xét bên trong cụm mang mã chi tiết (như `Creat_Drawing_STV`) và không đọc BOM bên trong mạch, nên không phải bật Structured BOM của các file đó.
+  - Chạy thử trên dự án thật (HS-19102026, 96 file có mã, khoảng 800 file trong cây lắp) ở chế độ giả lập không ghi file: dựng lại đúng cây mã sẵn có (0 mã lệch vị trí), cấp số đúng cho các trường hợp giả lập, chạy lại lần 2 không cấp thêm mã nào.
+  - Ghi Part Number sau khi hỏi, không tự lưu; báo cáo cây mã hiệu vào `Ma hieu TT05.txt` cạnh `.iam` tổng.
+- **Kiểm tra mã hiệu trước khi xuất** trong `Creat_Drawing_STV` (`KIEM_TRA_MA_HIEU`): file có bản vẽ mà mã sai cấu trúc, khác mã ngành, ký hiệu sản phẩm hoặc số nhóm của file lắp tổng được cảnh báo ở hộp xác nhận.
+- Tài liệu [`docs/MA_HIEU_TT05.md`](docs/MA_HIEU_TT05.md): cấu trúc mã, các điểm Thông tư chưa rõ và cách xử lý, thuật toán.
+- Kiểm thử phần lõi ngoài Inventor: `test\chay_kiem_thu.ps1` (biên dịch bằng `vbc.exe` của .NET Framework).
+
+### Thay đổi
+
+- Ví dụ Part Number trong tài liệu và `Mau_du_an` đổi mã ngành `25` (không có trong Phụ lục III) thành `AA`.
+
 ## 1.2 — 2026-12-16
 
 ### Thêm
