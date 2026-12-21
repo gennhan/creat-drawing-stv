@@ -50,8 +50,9 @@ Hộp thoại hỏi khi chạy rule. Giá trị ghi vào iProperty Custom của 
 | :--- | :--- | :--- |
 | `KIEM_TRA_IPROP` | `True` | Kiểm tra trước khi xuất: file lắp tổng thiếu Part Number / không đuôi `DUOI_CUM` thì dừng; file thiếu iProperty (`IPROP_CAN`, Material với chi tiết) thì cảnh báo ở hộp xác nhận và báo cáo |
 | `IPROP_CAN` | Part Number, Comments, Description, Subject, Project | Các iProperty bắt buộc với mọi file có bản vẽ (`{PropertySet, tên}`) |
-| `KIEM_TRA_MA_HIEU` | `True` | Kiểm tra rút gọn mã hiệu theo Thông tư 05: file lắp tổng `AA.B__B.XX…` với mã ngành `01`–`19`; file có bản vẽ sai cấu trúc, khác mã ngành / ký hiệu sản phẩm / số nhóm của file lắp tổng → cảnh báo ở hộp xác nhận và báo cáo (không dừng). Cấp mã và kiểm tra đầy đủ: rule `Ma_Hieu_TT05`, cấu hình xem [MA_HIEU_TT05.md](MA_HIEU_TT05.md#6-cấu-hình) |
+| `KIEM_TRA_MA_HIEU` | `True` | Kiểm tra rút gọn mã hiệu theo Thông tư 05: file lắp tổng `AA.B__B.XX…` (mã ngành ngoài `01`–`19` chỉ ghi chú); file có bản vẽ sai cấu trúc, khác mã ngành / ký hiệu sản phẩm / số nhóm của file lắp tổng → cảnh báo ở hộp xác nhận và báo cáo (không dừng). File PN ngoại lệ có `IPROP_VAI_TRO` không bị cảnh báo. Cấp mã và kiểm tra đầy đủ: rule `Ma_Hieu_TT05`, cấu hình xem [MA_HIEU_TT05.md](MA_HIEU_TT05.md#6-cấu-hình) |
 | `DUOI_CUM` | `".00"` | Part Number của file `.iam` kết thúc bằng đuôi này là cụm có bảng kê + bản vẽ lắp |
+| `IPROP_VAI_TRO` | `"TT05 Vai trò"` | iProperty Custom ép loại bản vẽ, dùng cho PN ngoại lệ không theo TT05 (rule `Ma_Hieu_TT05` tự ghi): `Tổ hợp` / `Đơn vị lắp` → bảng kê + bản vẽ lắp (file `.iam` hoặc mạch), `Chi tiết` → bản vẽ chi tiết, bất kể đuôi `DUOI_CUM`. Đặt giống rule `Ma_Hieu_TT05`; `""` = không đọc |
 | `CHI_TIET_TRUOC_CUM_CON` | `False` | `False`: theo thứ tự bảng kê: BK → BL của cụm → các đơn vị lắp (mỗi cái kèm toàn bộ bản vẽ của nó, kể cả mạch điện tử) → các chi tiết. `True`: chi tiết của cụm trước, cụm con sau (bản 1.0–1.2) |
 | `SAP_XEP_THEO_PN` | `True` | `True`: trong mỗi cụm xếp theo Part Number. `False`: theo số vị trí trong BOM |
 | `MACH_TU_KHOA` | `{"mach", "pcb"}` | File (`.iam` hoặc `.ipt`, PN đuôi `DUOI_CUM`) có *Comments* hoặc *Description* bắt đầu bằng một chữ này (không dấu, không phân biệt hoa thường) là **mạch điện tử**: bộ bản vẽ mạch, không xuất bản vẽ chi tiết linh kiện bên trong |
@@ -102,7 +103,7 @@ Dùng khi chạy rule lúc đang mở file `.idw` (xem [README](../README.md#-c�
 | `CN_BALLOON_CACH` | `10` | mm, Balloon mới đặt cách mép hình chiếu |
 | `CN_BALLOON_KHE` | `9` | mm, khoảng cách tối thiểu giữa hai Balloon |
 | `CN_SAP_XEP_TO` | `True` | Xếp lại thứ tự tờ theo BOM (tờ mới chèn đúng chỗ) |
-| `CN_DOI_TEN_TO` | `True` | Tờ đã có: thay Part Number ở đầu tên tờ bằng PN hiện tại |
+| `CN_DOI_TEN_TO` | `True` | Tờ đã có: thay Part Number ở đầu tên tờ bằng PN hiện tại (tờ tấm mạch: PN tấm mạch). PN cũ lấy từ thuộc tính `PN` của tờ (ghi lúc đặt tên, từ v1.4), tờ cũ hơn thì chữ đầu tên tờ. Chế độ *Chỉ đồng bộ Part Number* luôn đổi tên tờ |
 
 ## Ghi chú mẫu
 

@@ -111,6 +111,61 @@ Sub Main()
     KiemTra(VaiTroTheoChu("Đơn vị lắp") = VT_DON_VI_LAP AndAlso VaiTroTheoChu("tổ hợp") = VT_TO_HOP AndAlso VaiTroTheoChu("Chi tiết") = VT_CHI_TIET AndAlso VaiTroTheoChu("") = VT_KHONG_RO, "đọc iProperty vai trò")
     KiemTra(DoiDuoi("10.X.01.02.01.00", ".00", ".01") = "10.X.01.02.01.01", "tấm mạch .01")
 
+    ' --- 6. Tiền tố do đối tác cấp (phương án 1), đổi tiền tố giữ số hiệu
+    Dim aaT As String = "", khT As String = ""
+    KiemTra(TachTienTo("25.TB-MP-HLCTDK", aaT, khT) AndAlso aaT = "25" AndAlso khT = "TB-MP-HLCTDK", "tiền tố đối tác 25.TB-MP-HLCTDK")
+    KiemTra(TachTienTo("  25.tb-mp-hlctđk ", aaT, khT) AndAlso khT = "TB-MP-HLCTĐK", "chữ thường, khoảng trắng -> in hoa (được " & khT & ")")
+    KiemTra(TachTienTo("15.TB-MP-HLCTĐK.01.02.00.00 BV", aaT, khT) AndAlso aaT = "15" AndAlso khT = "TB-MP-HLCTĐK", "dán cả mã đầy đủ: chỉ lấy tiền tố")
+    For Each sai As String In New String() {"", "TB-MP-HLCTDK", "2.X", "25TB", "25.", "25..X"}
+        KiemTra(Not TachTienTo(sai, aaT, khT), "tiền tố sai: """ & sai & """")
+    Next
+    KiemTra(CanhBaoTienTo("25", "TB-MP-HLCTDK").Count = 1, "mã ngành 25 ngoài Phụ lục III: 1 cảnh báo")
+    KiemTra(CanhBaoTienTo("15", "TB-MP-HLCTĐK").Count = 0, "15.TB-MP-HLCTĐK không cảnh báo")
+    KiemTra(CanhBaoTienTo("10", "spl 30").Count >= 2, "ký hiệu sai Điều 16 bị cảnh báo")
+    KiemTra(ThayTienTo(PhanTichMa("15.TB-MP-HLCTĐK.01.02.01.03"), "25", "TB-MP-HLCTDK") = "25.TB-MP-HLCTDK.01.02.01.03", "đổi tiền tố giữ số hiệu")
+    KiemTra(ThayTienTo(PhanTichMa("15.X.01.02.03.04-2"), "25", "Y") = "25.Y.01.02.03.04-2", "đổi tiền tố giữ phương án -2")
+    KiemTra(ThayTienTo(PhanTichMa("25.Y.01.00.00.00"), "25", "Y") = "25.Y.01.00.00.00", "cùng tiền tố: không đổi")
+    KiemTra(ThayTienTo(PhanTichMa("Tấm đế"), "25", "Y") = "Tấm đế", "PN không phải mã: giữ nguyên")
+    KiemTra(LaPNMacDinh("Tam de", "Tam de.ipt") AndAlso LaPNMacDinh("TAM DE", "Tam de.ipt"), "PN = tên file là PN mặc định")
+    KiemTra(Not LaPNMacDinh("Tam de", "Tam de 2.ipt") AndAlso Not LaPNMacDinh("", "a.ipt"), "PN khác tên file / trống không phải PN mặc định")
+
+    ' --- 7. CSV của sổ đăng ký
+    Dim o As List(Of String) = TachCSV("a;""b;c"";""d""""e"";", ";"c)
+    KiemTra(o.Count = 4 AndAlso o(0) = "a" AndAlso o(1) = "b;c" AndAlso o(2) = "d""e" AndAlso o(3) = "", "tách CSV có ngoặc kép (được " & String.Join("|", o) & ")")
+    KiemTra(GhepCSV(New String() {"a", "b;c", "d""e"}, ";"c) = "a;""b;c"";""d""""e""", "ghép CSV")
+    KiemTra(String.Join("|", TachCSV(GhepCSV(New String() {"x,y", "Tên gọi", ""}, ","c), ","c)) = "x,y|Tên gọi|", "ghép rồi tách lại")
+
+    Dim soDK As New List(Of DongSo)
+    CapNhatSo(soDK, "25.Y.01.00.00.00", "", "Cum 1.iam", "Thân", "Tổ hợp", "17/12/2026")
+    CapNhatSo(soDK, "25.Y.01.00.00.01", "Tấm đế", "Tam de.ipt", "Tấm đế", "Chi tiết", "17/12/2026")
+    KiemTra(soDK.Count = 2 AndAlso soDK(1).MaCu = "Tấm đế" AndAlso soDK(1).TrangThai = TT_DANG_DUNG, "thêm mã mới, ghi PN cũ")
+    ' đổi tiền tố: dòng cũ đổi thành mã mới, mã cũ sang cột Mã cũ (không thêm dòng)
+    CapNhatSo(soDK, "26.Z.01.00.00.00", "25.Y.01.00.00.00", "Cum 1.iam", "Thân", "Tổ hợp", "18/12/2026")
+    KiemTra(soDK.Count = 2 AndAlso soDK(0).Ma = "26.Z.01.00.00.00" AndAlso soDK(0).MaCu = "25.Y.01.00.00.00" AndAlso soDK(0).NgayCap = "17/12/2026", "đổi mã: sửa dòng cũ, giữ ngày cấp")
+    CapNhatSo(soDK, "26.Z.01.00.00.00", "25.Y.01.00.00.00", "Cum 1.iam", "Thân", "Tổ hợp", "19/12/2026")
+    KiemTra(soDK(0).MaCu = "25.Y.01.00.00.00", "mã cũ không ghi lặp")
+    KiemTra(String.Join("|", TachMaCu("a, b,,c")) = "a|b|c", "tách cột mã cũ")
+    Dim dang As New HashSet(Of String) From {"26.Z.01.00.00.00"}
+    DanhDauKhongCon(soDK, dang)
+    KiemTra(soDK(0).TrangThai = TT_DANG_DUNG AndAlso soDK(1).TrangThai = TT_KHONG_CON, "mã không còn trong mô hình được đánh dấu, không xóa")
+    CapNhatSo(soDK, "25.Y.01.00.00.01", "25.Y.01.00.00.01", "Tam de.ipt", "Tấm đế", "Chi tiết", "20/12/2026")
+    KiemTra(soDK(1).TrangThai = TT_DANG_DUNG AndAlso soDK(1).MaCu = "Tấm đế", "dùng lại: Đang dùng, PN cũ trùng mã không ghi thêm")
+
+    For Each sep As Char In New Char() {";"c, ","c, ControlChars.Tab}
+        Dim dong As List(Of String) = GhiSo(soDK, sep)
+        KiemTra(dong.Count = 3 AndAlso dong(1).StartsWith("25.Y.01.00.00.01"), "ghi sổ xếp theo mã (" & AscW(sep) & ")")
+        Dim doc As Char = "|"c
+        Dim lai As List(Of DongSo) = DocSo(dong.ToArray(), doc)
+        KiemTra(doc = sep AndAlso lai.Count = 2 AndAlso lai(1).Ma = "26.Z.01.00.00.00" AndAlso lai(1).MaCu = "25.Y.01.00.00.00" AndAlso lai(0).TenGoi = "Tấm đế", _
+                "đọc lại sổ, nhận dấu phân cách " & AscW(sep))
+    Next
+    Dim sep2 As Char = ","c
+    Dim tay As List(Of DongSo) = DocSo(New String() {"sep=;", "Trạng thái;Mã;File", "Đang dùng;25.Y.02.00.00.00;a.iam", "", ";;"}, sep2)
+    KiemTra(sep2 = ";"c AndAlso tay.Count = 1 AndAlso tay(0).Ma = "25.Y.02.00.00.00" AndAlso tay(0).File = "a.iam" AndAlso tay(0).TrangThai = "Đang dùng", "sổ sửa tay: cột theo tiêu đề, bỏ dòng sep= và dòng trống")
+    Dim matDau As List(Of DongSo) = DocSo(New String() {"Ma,File", "25.Y.03.00.00.00,b.iam"}, sep2)
+    KiemTra(matDau.Count = 1 AndAlso matDau(0).Ma = "25.Y.03.00.00.00" AndAlso matDau(0).File = "b.iam", "tiêu đề mất dấu: đọc theo thứ tự cột")
+    KiemTra(DocSo(New String() {}, sep2).Count = 0, "sổ rỗng")
+
     Console.WriteLine("Đạt " & m_Dat & ", trượt " & m_Truot)
     If m_Truot > 0 Then Environment.Exit(1)
 End Sub

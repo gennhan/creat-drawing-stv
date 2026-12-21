@@ -86,7 +86,7 @@ D:\Du_an\Coc_nhiet_luong\
 Chi tiết mua (*Purchased*, không Part Number, Content Center) không có bản vẽ nên không cần các iProperty trên.
 
 > [!TIP]
-> **Part Number theo Thông tư 05** (`AA.B__B.XX.XX.YY.ZZ`, `AA` là mã ngành Phụ lục III): mở `.iam` tổng → chạy rule `Ma_Hieu_TT05` để cấp mã cho mọi cụm, chi tiết, mạch chưa có mã đúng (mã đã có giữ nguyên), rồi **Save All**. Cách đặt mã và các trường hợp đặc biệt: [MA_HIEU_TT05.md](MA_HIEU_TT05.md).
+> **Part Number theo Thông tư 05** (`AA.B__B.XX.XX.YY.ZZ`, `AA` là mã ngành Phụ lục III): mở `.iam` tổng → chạy rule `Ma_Hieu_TT05` → chọn tiền tố (dán tiền tố đối tác cấp, hoặc để rule đề xuất) → rule tính mã cho mọi cụm, chi tiết, mạch chưa có mã đúng (mã đã có giữ nguyên) → duyệt trên bảng → **Áp dụng**, rồi **Save All**. Cách đặt mã và các trường hợp đặc biệt: [MA_HIEU_TT05.md](MA_HIEU_TT05.md).
 
 ### 3.3. Cấu trúc BOM
 
@@ -205,8 +205,10 @@ Tên tiếng Việt suy theo chữ đầu ký hiệu: `R` điện trở, `C` t�
 Khi mô hình thay đổi sau khi đã ghi kích thước:
 
 1. Mở file `.idw` đã xuất (mô hình `.iam` tổng mở kèm theo), để bản vẽ là tài liệu đang hoạt động.
-2. **Run Rule** `Creat_Drawing_STV` như trên. Rule nhận chế độ *Cập nhật* và hỏi xác nhận: số bản vẽ giữ nguyên, số bảng kê làm lại, danh sách bản vẽ mới, tờ không còn trong mô hình.
-3. Rule lưu bản sao vào thư mục `Sao luu` cạnh file `.idw`, rồi làm lại bảng kê, thêm Balloon và tờ mới, xếp lại thứ tự tờ.
+2. **Run Rule** `Creat_Drawing_STV` như trên. Rule hỏi chọn chế độ:
+   - **Yes – Chỉ đồng bộ Part Number**: khi chỉ đổi PN (sau rule `Ma_Hieu_TT05`). Rule sửa tên tờ (cả tờ tấm mạch), dòng *TÀI LIỆU* của bảng kê, cột *Ký hiệu* của bảng kê mạch, khung tên tấm mạch. Không thêm / xóa / xếp lại tờ, không làm lại bảng kê. Báo cáo liệt kê tờ đổi tên và nhắc nếu tên file `.idw` khác PN tổng mới.
+   - **No – Cập nhật đầy đủ**: khi thêm / bớt cụm, chi tiết. Rule hỏi xác nhận số bản vẽ giữ nguyên, số bảng kê làm lại, danh sách bản vẽ mới, tờ không còn trong mô hình.
+3. Rule lưu bản sao vào thư mục `Sao luu` cạnh file `.idw`, rồi sửa theo chế độ đã chọn (cập nhật đầy đủ: làm lại bảng kê, thêm Balloon và tờ mới, xếp lại thứ tự tờ).
 4. Đọc **báo cáo**: tờ có Balloon mới (kiểm tra vị trí), linh kiện chưa đặt được Balloon, tờ không còn trong mô hình. Sửa tay các ghi chú có ghi số vị trí cũ.
 5. Kiểm tra xong thì bấm **Save** (rule không tự lưu).
 

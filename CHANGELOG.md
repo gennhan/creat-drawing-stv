@@ -2,6 +2,44 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 
+## 1.4 — 2026-12-21
+
+### Thêm
+
+- **`Ma_Hieu_TT05` v1.1 — hai phương án lấy tiền tố sản phẩm** `AA.B__B` trong một hộp thoại (thay hai hộp InputBox):
+  - *Phương án 1 – đối tác / người dùng cung cấp*: dán nguyên chuỗi đối tác cấp (ví dụ `25.TB-MP-HLCTDK`; dán cả mã đầy đủ, chữ thường cũng được). Mã ngành ngoài Phụ lục III, ký hiệu lệch Điều 16 **chỉ cảnh báo**; trước đây mã ngành ngoài `01`–`19` bị chặn.
+  - *Phương án 2 – công cụ đề xuất*: chọn mã ngành trong danh sách Phụ lục III, ký hiệu gợi ý từ tên gọi file lắp tổng.
+  - Chọn số nhóm tổ hợp, số chữ số mỗi nhóm khi file lắp tổng chưa có mã. Xem trước mã sản phẩm và cảnh báo ngay khi gõ.
+  - **Đổi tiền tố**: tiền tố mới khác tiền tố cũ của file lắp tổng thì mọi file mang tiền tố cũ được đổi tiền tố, **giữ nguyên số hiệu**. Trước đây các file đó bị coi là mã của sản phẩm khác.
+- **Bảng duyệt Part Number** (thay hộp tóm tắt Yes/No chỉ hiện 20 mã đầu): cây lắp đủ mọi file với vai trò, loại bản vẽ sẽ xuất, PN hiện tại, PN áp dụng, kết quả kiểm tra và màu theo trạng thái.
+  - Cột *Xử lý* từng file: *Tự động*, *Giữ PN cũ*, *Cấp số mới*, *Nhập tay*; dòng PN trống: *Sản phẩm mua* / *Cấp số mới* / *Nhập tay*. Gõ vào ô PN = nhập tay.
+  - Rule tính lại cả cây sau mỗi lần sửa.
+  - **Áp dụng** mới ghi Part Number (còn lỗi thì hỏi lại); **Đóng** không ghi gì.
+- **Ngoại lệ**: PN đối tác / người dùng không theo cấu trúc TT05 được giữ nguyên khi chọn *Giữ PN cũ*. Khi áp dụng, rule ghi iProperty `TT05 Vai trò` theo loại file và cụm cha.
+- **File Part Number trống** (BOM *Normal*) hiện trong bảng duyệt, mặc định *Sản phẩm mua*. Trước đây rule chỉ đếm và bỏ qua, nên chi tiết mới bị xóa trắng PN dễ bị sót.
+- **Sổ đăng ký mã** `Ma hieu TT05.csv` cạnh `.iam` tổng (`SO_FILE`), mở bằng Excel:
+  - Mỗi mã một dòng; đổi mã thì mã cũ chuyển sang cột *Mã cũ*; mã không còn trong mô hình được đánh dấu, không xóa.
+  - Số trong sổ không bao giờ được cấp lại, kể cả khi file mang số lớn nhất đã bị xóa.
+  - Cảnh báo khi một mã đang giữ đã được ghi trong sổ cho file khác.
+- Báo cáo `Ma hieu TT05.txt` ghi cả khi chỉ xem, thêm mục ngoại lệ, file PN trống, đổi tiền tố, sổ đăng ký.
+- Kiểm thử lõi thêm tách / đổi tiền tố, PN mặc định, CSV và sổ đăng ký (189 phép kiểm tra). Toàn bộ rule biên dịch được với `Autodesk.Inventor.Interop` 2021.
+
+- **`Creat_Drawing_STV` v1.4 — chế độ Chỉ đồng bộ Part Number**: mở `.idw` đã xuất → Run Rule → **Yes** (No = cập nhật đầy đủ như trước).
+  - Sửa mọi chỗ PN ghi bằng chữ: tên tờ (cả tờ tấm mạch), dòng *TÀI LIỆU* của bảng kê, cột *Ký hiệu* trong lưới bảng kê mạch.
+  - Khung tên tấm mạch (ô PN ghi tĩnh): tạo khung tên theo PN mới, gắn lại cho các tờ tấm mạch, xóa khung tên cũ không còn dùng.
+  - Không thêm / xóa / xếp lại tờ, không làm lại bảng kê, Balloon. Lưu bản sao trước khi sửa, không tự lưu.
+  - Báo cáo liệt kê tờ đổi tên, cụm / chi tiết chưa có tờ, và nhắc khi tên file `.idw` khác PN tổng mới.
+- `Creat_Drawing_STV` **nhận loại bản vẽ theo iProperty `TT05 Vai trò`** (`IPROP_VAI_TRO`) cho PN ngoại lệ: `Tổ hợp` / `Đơn vị lắp` → bảng kê + bản vẽ lắp dù PN không có đuôi `.00`; `Chi tiết` → bản vẽ chi tiết. File lắp tổng có `TT05 Vai trò` thì không bắt buộc đuôi `.00`.
+- Tên tờ ghi kèm thuộc tính `PN` (AttributeSet `STV` của tờ): lần đổi tên sau thay đúng phần PN cả khi PN có khoảng trắng.
+- `Ma_Hieu_TT05`: sau khi ghi PN, hộp kết quả nhắc chạy *Chỉ đồng bộ Part Number* cho bản vẽ đã xuất.
+
+### Thay đổi
+
+- PN cũ không theo TT05 có ghi chú trong bảng duyệt (*PN mặc định (tên file)*, *PN cũ không theo TT05*) để người dùng chọn giữ hay cấp mới.
+- Kiểm tra mã hiệu trước khi xuất (`KIEM_TRA_MA_HIEU`): mã ngành ngoài Phụ lục III chỉ ghi chú trong báo cáo, không còn là cảnh báo ở hộp xác nhận; file PN ngoại lệ có `TT05 Vai trò` không bị cảnh báo, chỉ được đếm.
+- Cập nhật đầy đủ cũng đổi tên tờ tấm mạch theo PN tấm mạch mới (trước đây bỏ qua).
+- Tiêu đề hộp thoại: *Creat Drawing STV v1.4 by GenNhan*.
+
 ## 1.3 — 2026-12-16
 
 ### Thêm

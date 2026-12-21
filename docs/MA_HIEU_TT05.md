@@ -59,6 +59,8 @@ Thông tư lấy chữ cái đầu theo **từ**, không theo tiếng (`Súng / 
 | 8 | 2 hay 3 chữ số | Cả sản phẩm một độ rộng (lấy theo mã file lắp tổng) |
 | 9 | Tài liệu bằng chữ không có số hiệu (điểm đ khoản 2) | Ngoài phạm vi rule (rule chỉ cấp mã mô hình) |
 | 10 | Bảng kê, bản vẽ lắp, sơ đồ dùng ký hiệu gì | Theo TCVN như khung tên đang dùng (`BL`, `KM`, `BS`…) |
+| 11 | Đối tác cấp tiền tố ngoài Phụ lục III (ví dụ `25.TB-MP-HLCTDK`) | Dùng theo đối tác, chỉ cảnh báo: tiền tố là mã đã được cấp, rule không tự đổi |
+| 12 | PN đối tác / người dùng đặt không theo cấu trúc TT05 | Giữ làm **ngoại lệ** khi người dùng chọn *Giữ PN cũ*; ghi `TT05 Vai trò` để biết cụm hay chi tiết; không cấp mã TT05 cho file con của cụm ngoại lệ |
 
 Mã sản phẩm của file lắp tổng là `AA.B__B` cộng toàn nhóm `00` (ví dụ `10.SPL-30.00.00.00.00`), theo quy ước đuôi `.00` của `Creat_Drawing_STV`.
 
@@ -66,18 +68,20 @@ Mã sản phẩm của file lắp tổng là `AA.B__B` cộng toàn nhóm `00` (
 
 ```mermaid
 flowchart TD
-    A["Mở .iam tổng → Run Rule"] --> B{"PN tổng đúng cấu trúc?"}
-    B -- "Mã sản phẩm / cụm" --> C["Lấy AA, ký hiệu,<br/>số nhóm, số chữ số"]
-    B -- "Chưa có" --> H["Hỏi mã ngành, ký hiệu<br/>(gợi ý từ tên, kiểm tra Điều 16)"]
-    H --> C
-    C --> D["Duyệt Structured BOM<br/>mỗi file 1 lần"]
-    D --> E["Đăng ký mọi mã đúng đã có<br/>(giữ chỗ số, tìm trùng)"]
-    E --> F["Từ trên xuống: giữ mã đúng,<br/>cấp số cho file chưa có mã"]
-    F --> G["Báo cáo + hỏi ghi Part Number<br/>(không lưu)"]
+    A["Mở .iam tổng → Run Rule"] --> B["Hộp tiền tố AA.B__B<br/>1: đối tác cấp · 2: rule đề xuất<br/>số nhóm, số chữ số"]
+    B --> D["Duyệt Structured BOM<br/>mỗi file 1 lần (cả file PN trống)"]
+    D --> S["Đọc sổ Ma hieu TT05.csv"]
+    S --> E["Giữ chỗ mọi số đã dùng:<br/>mã trong cây, mã trong sổ, mã cũ"]
+    E --> F["Từ trên xuống: giữ mã đúng, đổi tiền tố cũ,<br/>giữ ngoại lệ, cấp số cho file chưa có mã"]
+    F --> G{"Bảng duyệt"}
+    G -- "Sửa Xử lý / PN" --> E
+    G -- "Áp dụng" --> H["Ghi Part Number, TT05 Vai trò (ngoại lệ),<br/>sổ đăng ký, báo cáo (không lưu file)"]
+    G -- "Đóng" --> R["Chỉ ghi báo cáo"]
 ```
 
-1. **Không đánh lại mã đã đúng.** Tài liệu đã duyệt, đã đăng ký không được đổi mã khi BOM đổi thứ tự. Mã đúng mà lệch vị trí (khác tiền tố cụm cha) chỉ bị **cảnh báo**.
-2. **Số mới = số lớn nhất đã dùng trong cùng nhóm + 1.** Không lấp số bỏ trống (số đó có thể đã nằm trong tài liệu cũ). Vượt `99` (2 chữ số) thì báo lỗi.
+1. **Không đánh lại mã đã đúng.** Tài liệu đã duyệt, đã đăng ký không được đổi mã khi BOM đổi thứ tự. Mã đúng mà lệch vị trí (khác tiền tố cụm cha) chỉ bị **cảnh báo**; người dùng chọn *Cấp số mới* nếu muốn đổi.
+2. **Số mới = số lớn nhất đã dùng trong cùng nhóm + 1**, tính cả số trong sổ đăng ký (mã của file đã xóa, mã cũ trước khi đổi). Không lấp số bỏ trống (số đó có thể đã nằm trong tài liệu cũ). Vượt `99` (2 chữ số) thì báo lỗi.
+   - **Đổi tiền tố**: tiền tố mới khác tiền tố cũ của file lắp tổng thì mọi mã mang tiền tố cũ được đổi tiền tố, giữ nguyên số hiệu và phần sau (`-T`, `.CC-I`…). Mã mang tiền tố khác nữa là mã của sản phẩm khác.
 3. **Vai trò** của file chưa có mã:
 
    | File | Nằm trong | Vai trò | Ví dụ (2 nhóm tổ hợp) |
@@ -90,16 +94,35 @@ flowchart TD
    | `.ipt`, cụm hàn | đơn vị lắp | chi tiết | `…01.02.05.03` |
 
    Ép vai trò bằng iProperty Custom **`TT05 Vai trò`** = `Tổ hợp`, `Đơn vị lắp` hoặc `Chi tiết` (ví dụ đơn vị lắp nằm thẳng trong tổ hợp tầng 1: `…01.00.03.00`).
-4. **Không cấp mã**: sản phẩm mua (*Purchased*, Part Number trống, linh kiện ảo), Content Center, *Reference* / *Phantom*, linh kiện bên trong mạch điện tử. Tấm mạch (`.01` của mạch) được giữ chỗ để không cấp trùng.
+4. **Không cấp mã**: sản phẩm mua (*Purchased*, linh kiện ảo), Content Center, *Reference* / *Phantom*, linh kiện bên trong mạch điện tử. Tấm mạch (`.01` của mạch) được giữ chỗ để không cấp trùng. **Part Number trống**: mặc định là sản phẩm mua nhưng vẫn hiện trong bảng duyệt để chọn *Cấp số mới*; bên trong cụm PN trống không được xét (chạy lại rule sau khi cấp mã cho cụm đó).
 5. **File mang mã của sản phẩm khác** (dùng chung) giữ nguyên, không cấp mã bên trong.
+6. **Xử lý từng file** (cột *Xử lý* của bảng duyệt):
+
+   | Xử lý | Ý nghĩa |
+   | :--- | :--- |
+   | *Tự động* | Giữ mã đúng (đổi tiền tố cũ); PN mặc định (tên file), chữ tự do, mã sai số nhóm → cấp số mới |
+   | *Giữ PN cũ* | PN đúng → giữ; PN không theo TT05 → **ngoại lệ**: giữ nguyên, khi áp dụng ghi `TT05 Vai trò` theo loại file và cụm cha |
+   | *Cấp số mới* | Bỏ mã cũ (số cũ vẫn giữ chỗ), lấy số mới theo cụm cha hiện tại |
+   | *Nhập tay* | PN gõ trong bảng: đúng TT05 thì xét như mã có sẵn, không thì là ngoại lệ |
+   | *Sản phẩm mua* | Chỉ cho dòng PN trống: không mã, không bản vẽ |
+
+   Mỗi lần sửa, rule tính lại cả cây (mã cụm đổi thì số của file con đổi theo).
+7. **Sổ đăng ký** `Ma hieu TT05.csv` (UTF-8, dấu phân cách theo Excel của máy: `;` hoặc `,`), cột *Mã, File, Tên gọi, Vai trò, Ngày cấp, Trạng thái, Mã cũ*. Ghi khi áp dụng:
+   - Mã đang dùng → *Đang dùng*. File đổi mã: dòng cũ đổi thành mã mới, mã cũ sang cột *Mã cũ*, giữ ngày cấp.
+   - Chạy trên file lắp tổng: mã không còn trong mô hình → *Không còn trong mô hình*. Không xóa dòng nào.
+   - Mã đang giữ mà trong sổ là của file khác → cảnh báo.
+   - Sổ sửa tay bằng Excel vẫn đọc được: cột theo tên tiêu đề, bỏ dòng `sep=` và dòng trống.
 
 ## 5. Chạy rule
 
 1. Cài như rule chính: **iLogic Browser** → **External Rules** → **Add External Rule** → `Ma_Hieu_TT05.iLogicVb`.
 2. Mở **file lắp tổng** (hoặc một cụm đã có mã để cấp số bên trong cụm đó) → chuột phải `Ma_Hieu_TT05` → **Run Rule**.
-3. Lần đầu (file lắp tổng chưa có mã): nhập **mã ngành** (danh sách Phụ lục III hiện sẵn) và **ký hiệu sản phẩm** (có gợi ý).
-4. Hộp tóm tắt: số file giữ mã, số mã mới (20 mã đầu), lỗi, cảnh báo. **Yes** ghi Part Number, **No** chỉ xem.
-5. Báo cáo đầy đủ (cây mã hiệu, mã mới, lỗi, cảnh báo) ghi vào `Ma hieu TT05.txt` cạnh file `.iam` tổng.
+3. **Hộp tiền tố**:
+   - *Phương án 1*: dán tiền tố đối tác cấp, ví dụ `25.TB-MP-HLCTDK`.
+   - *Phương án 2*: chọn mã ngành trong Phụ lục III, sửa ký hiệu gợi ý từ tên gọi.
+   - Số nhóm tổ hợp, số chữ số (khóa khi file đang mở đã có mã). Khác tiền tố cũ: ô đổi tiền tố cho mọi file mang tiền tố cũ.
+4. **Bảng duyệt**: chỉnh *Xử lý* / *PN áp dụng* → **Áp dụng** ghi Part Number và sổ đăng ký; **Đóng** không ghi gì.
+5. Báo cáo đầy đủ (cây mã hiệu, mã mới / đổi, ngoại lệ, PN trống, lỗi, cảnh báo) ghi vào `Ma hieu TT05.txt` cạnh file `.iam` tổng.
 6. Kiểm tra rồi **Save All** — rule không tự lưu.
 
 `Creat_Drawing_STV` cũng kiểm tra rút gọn (`KIEM_TRA_MA_HIEU`): file có bản vẽ mà mã sai cấu trúc, khác mã sản phẩm hoặc khác số nhóm với file lắp tổng được liệt kê trong hộp xác nhận.
@@ -110,18 +133,19 @@ flowchart TD
 | :--- | :--- | :--- |
 | `SO_NHOM_TO_HOP` | `2` | Số nhóm tổ hợp khi file lắp tổng chưa có mã (có mã thì đếm theo mã). `2` → `AA.B__B.XX.XX.YY.ZZ` như [`Mau_du_an`](../Mau_du_an/README.md) |
 | `SO_CHU_SO` | `2` | Chữ số mỗi nhóm khi chưa có mã (`3` khi một nhóm cần quá 99 số) |
-| `MA_NGANH_MAC_DINH` | `""` | Mã ngành điền sẵn khi hỏi |
-| `IPROP_VAI_TRO` | `"TT05 Vai trò"` | iProperty Custom ép vai trò |
-| `CHI_KIEM_TRA` | `False` | `True`: chỉ báo cáo, không hỏi ghi |
+| `MA_NGANH_MAC_DINH` | `""` | Mã ngành chọn sẵn ở phương án 2 |
+| `IPROP_VAI_TRO` | `"TT05 Vai trò"` | iProperty Custom ép vai trò; rule ghi vào file ngoại lệ |
+| `CHI_KIEM_TRA` | `False` | `True`: bảng duyệt không có nút Áp dụng |
 | `BAO_CAO_FILE` | `"Ma hieu TT05.txt"` | Báo cáo cạnh `.iam` tổng; `""` = không ghi |
+| `SO_FILE` | `"Ma hieu TT05.csv"` | Sổ đăng ký mã cạnh `.iam` tổng; `""` = không dùng sổ |
 | `DUOI_CUM`, `MACH_TU_KHOA`, `MACH_DUOI_TAM` | như rule chính | Giữ giống `Creat_Drawing_STV` |
 
 ## 7. Kiểm thử
 
-Phần **LÕI** cuối rule (phân tích mã, kiểm tra ký hiệu, vai trò theo mã, cấp số) không dùng Inventor API. Kiểm thử ngoài Inventor bằng .NET Framework có sẵn trên Windows:
+Phần **LÕI** cuối rule (phân tích mã, kiểm tra ký hiệu, vai trò theo mã, cấp số, tách / đổi tiền tố, đọc ghi sổ đăng ký) không dùng Inventor API. Kiểm thử ngoài Inventor bằng .NET Framework có sẵn trên Windows:
 
 ```powershell
 .\test\chay_kiem_thu.ps1
 ```
 
-Script ghép mục `CẤU HÌNH` + `LÕI` của rule với [`test/Ma_Hieu_TT05_test.vb`](../test/Ma_Hieu_TT05_test.vb), biên dịch bằng `vbc.exe` rồi chạy: 12 ví dụ mã của Thông tư, các ký hiệu mẫu của Điều 16, vai trò theo mã, cấp số và kiểm tra vị trí.
+Script ghép mục `CẤU HÌNH` + `LÕI` của rule với [`test/Ma_Hieu_TT05_test.vb`](../test/Ma_Hieu_TT05_test.vb), biên dịch bằng `vbc.exe` rồi chạy (189 phép kiểm tra): 12 ví dụ mã của Thông tư, các ký hiệu mẫu của Điều 16, vai trò theo mã, cấp số, kiểm tra vị trí, tiền tố đối tác (`25.TB-MP-HLCTDK`, chữ thường, dán cả mã đầy đủ), đổi tiền tố giữ số hiệu, PN mặc định, CSV và sổ đăng ký (đổi mã, mã không còn, đọc sổ sửa tay).

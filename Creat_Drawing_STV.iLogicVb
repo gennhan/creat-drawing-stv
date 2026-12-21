@@ -47,6 +47,9 @@ Imports System.Collections.Generic
 ' CẬP NHẬT (chạy rule khi đang mở file .idw đã xuất): giữ nguyên các tờ đã có (hình chiếu, kích thước,
 '   ghi chú), chỉ: làm lại tờ bảng kê (Balloon đổi số theo), thêm Balloon cho linh kiện mới, thêm tờ
 '   cho cụm / chi tiết mới, xếp lại thứ tự tờ theo BOM, đổi tên tờ theo PN mới. Xem mục CẬP NHẬT.
+'   Hoặc CHỈ ĐỒNG BỘ PART NUMBER (sau khi đổi PN bằng rule Ma_Hieu_TT05): tên tờ, dòng TÀI LIỆU của bảng kê,
+'   bảng kê mạch, khung tên tấm mạch; không động vào tờ, bảng kê, Balloon. Xem mục CHỈ ĐỒNG BỘ PART NUMBER.
+' PN ngoại lệ (không theo TT05): loại bản vẽ theo iProperty IPROP_VAI_TRO thay cho đuôi DUOI_CUM.
 ' Bước tiếp theo: ghi kích thước, dung sai, nhám... bằng inventor-automation-skill (xem README.md).
 ' Bản cũ (bảng kê vẽ bằng sketch): archive\Creat_Drawing_BangKe_ban_cu.iLogicVb
 ' =====================================================================
@@ -89,7 +92,7 @@ End If
 '==============================
 ' File lắp tổng phải có Part Number đầy đủ (đuôi DUOI_CUM): là ký hiệu bảng kê, bản vẽ lắp tổng và tên file xuất
 Dim pnKT As String = LayIProp(oAsmDoc.PropertySets, "Design Tracking Properties", "Part Number")
-If KIEM_TRA_IPROP AndAlso (pnKT = "" OrElse Not pnKT.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase)) Then
+If KIEM_TRA_IPROP AndAlso (pnKT = "" OrElse (Not pnKT.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase) AndAlso VaiTroEp(oAsmDoc) <> "cum")) Then
     MessageBox.Show("File lắp tổng " & oAsmDoc.DisplayName & " chưa có Part Number đầy đủ" & _
                     If(pnKT = "", "", " (""" & pnKT & """ không có đuôi " & DUOI_CUM & ")") & "." & vbCrLf & vbCrLf & _
                     "Điền iProperties của file lắp tổng (Part Number đuôi " & DUOI_CUM & ", Comments, Description, Subject, Project)" & vbCrLf & _
@@ -103,6 +106,7 @@ Dim thieuIProp As System.Collections.Generic.List(Of String) = KiemTraIProp()
 If thieuIProp.Count > 0 Then m_GhiChu.Add(thieuIProp.Count & " file thiếu iProperties (ô tương ứng trên bản vẽ để trống):" & DanhSach(thieuIProp, 10))
 Dim saiMa As System.Collections.Generic.List(Of String) = KiemTraMaHieu(pnKT)
 If saiMa.Count > 0 Then m_GhiChu.Add(saiMa.Count & " mã hiệu chưa đúng TT05 (chạy rule Ma_Hieu_TT05 để cấp mã):" & DanhSach(saiMa, 10))
+If m_SoNgoaiLe > 0 Then m_GhiChu.Add(m_SoNgoaiLe & " file giữ Part Number ngoại lệ (không theo TT05, loại bản vẽ theo iProperty " & IPROP_VAI_TRO & ").")
 
 Dim soCum As Integer = 0, soCT As Integer = 0
 For Each cv As CongViec In m_ViecLam
@@ -291,7 +295,7 @@ End Sub
 
 
 ' ============================ CẤU HÌNH ============================
-Private TIEU_DE As String = "Creat Drawing STV v1.3 by GenNhan"     ' tên công cụ, phiên bản, tác giả: tiêu đề
+Private TIEU_DE As String = "Creat Drawing STV v1.4 by GenNhan"     ' tên công cụ, phiên bản, tác giả: tiêu đề
                                                                     ' hộp tiến trình và các hộp thoại
 ' Template chuẩn dùng cho mọi dự án (tên người nhập bằng hộp thoại). "" hoặc file không có: dùng file .idw
 ' cùng thư mục với file .iam tổng như bản 1.1.
@@ -343,6 +347,9 @@ Private KIEM_TRA_MA_HIEU As Boolean = True
 
 ' Phân loại theo Part Number
 Private DUOI_CUM As String = ".00"              ' PN kết thúc bằng đuôi này = cụm có bảng kê + bản vẽ lắp
+Private IPROP_VAI_TRO As String = "TT05 Vai trò" ' iProperty Custom (rule Ma_Hieu_TT05 ghi cho file giữ PN ngoại
+                                                 ' lệ): "Tổ hợp" / "Đơn vị lắp" = cụm, "Chi tiết" = chi tiết, bất
+                                                 ' kể đuôi PN; "" = không đọc
 Private CHI_TIET_TRUOC_CUM_CON As Boolean = False ' False: theo thứ tự bảng kê: BK-BL của cụm, các đơn vị lắp (mỗi
                                                   ' cái kèm toàn bộ bản vẽ của nó), rồi các chi tiết
                                                   ' True: BK-BL-chi tiết của cụm, rồi mới đến cụm con (bản 1.0-1.2)
@@ -506,6 +513,7 @@ Private m_GhiChu As New System.Collections.Generic.List(Of String)
 Private m_ToDauTien As Sheet = Nothing
 Private m_SoMua As Integer = 0
 Private m_SoTieuChuan As Integer = 0
+Private m_SoNgoaiLe As Integer = 0
 Private m_SoToBK As Integer = 0
 Private m_SoToBL As Integer = 0
 Private m_SoToCT As Integer = 0
@@ -661,8 +669,9 @@ Function TaoToMoi(oDrawDoc As DrawingDocument, oMau As Sheet) As Sheet
     Return oMoi
 End Function
 
-' Đặt tên sheet, tránh trùng
-Sub DatTenSheet(oSheet As Sheet, baseName As String)
+' Đặt tên sheet, tránh trùng. pn: Part Number đứng đầu tên, ghi vào thuộc tính của tờ để lần đồng bộ PN
+' nhận đúng phần cần thay (cả PN có khoảng trắng)
+Sub DatTenSheet(oSheet As Sheet, baseName As String, Optional pn As String = "")
     Dim newName As String = baseName
     Dim i As Integer = 1
     While m_TenSheet.Contains(newName)
@@ -674,7 +683,12 @@ Sub DatTenSheet(oSheet As Sheet, baseName As String)
         oSheet.Name = newName
     Catch
     End Try
+    If pn <> "" Then GhiThuocTinhTo(oSheet, "PN", pn)
 End Sub
+
+Function PNDoc(doc As Document) As String
+    Return LayIProp(doc.PropertySets, "Design Tracking Properties", "Part Number")
+End Function
 
 Function TenSheet(doc As Document, hauTo As String) As String
     Dim pn As String = LayIProp(doc.PropertySets, "Design Tracking Properties", "Part Number")
@@ -814,7 +828,7 @@ Sub LapKeHoach(asm As AssemblyDocument)
             thuTu.Add(d)
         Else
             Dim pn As String = LayIProp(d.PropertySets, "Design Tracking Properties", "Part Number")
-            If pn.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase) Then m_GhiChu.Add(pn & " có đuôi " & DUOI_CUM & " nhưng là chi tiết (.ipt): xuất bản vẽ chi tiết.")
+            If pn.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase) AndAlso VaiTroEp(d) = "" Then m_GhiChu.Add(pn & " có đuôi " & DUOI_CUM & " nhưng là chi tiết (.ipt): xuất bản vẽ chi tiết.")
             thuTu.Add(New CongViec(d, False))
         End If
     Next
@@ -855,7 +869,8 @@ End Sub
 '   LOAI_MUA       linh kiện ảo, không có Part Number, BOM = Purchased  -> SẢN PHẨM MUA
 '   LOAI_TIEU_CHUAN chi tiết Content Center                             -> SẢN PHẨM MUA
 '   LOAI_CUM       .iam (mạch điện tử: cả .ipt) có PN đuôi DUOI_CUM     -> ĐƠN VỊ LẮP
-'   LOAI_CHI_TIET  còn lại                                              -> CHI TIẾT
+'                  hoặc IPROP_VAI_TRO = Tổ hợp / Đơn vị lắp (PN ngoại lệ không theo TT05)
+'   LOAI_CHI_TIET  còn lại (IPROP_VAI_TRO = Chi tiết: kể cả .iam đuôi DUOI_CUM) -> CHI TIẾT
 ' d = tài liệu của dòng (Nothing với linh kiện ảo)
 Function PhanLoai(r As BOMRow, ByRef d As Document) As Integer
     d = Nothing
@@ -872,9 +887,20 @@ Function PhanLoai(r As BOMRow, ByRef d As Document) As Integer
     If LaContentCenter(d) Then Return LOAI_TIEU_CHUAN
     Dim pn As String = LayIProp(d.PropertySets, "Design Tracking Properties", "Part Number")
     If pn = "" OrElse bs = BOMStructureEnum.kPurchasedBOMStructure Then Return LOAI_MUA
-    If pn.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase) AndAlso _
+    Dim ep As String = VaiTroEp(d)
+    If ep = "chitiet" Then Return LOAI_CHI_TIET
+    If (ep = "cum" OrElse pn.EndsWith(DUOI_CUM, StringComparison.OrdinalIgnoreCase)) AndAlso _
        (d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject OrElse LaMachDienTu(d)) Then Return LOAI_CUM
     Return LOAI_CHI_TIET
+End Function
+
+' Vai trò ép bằng iProperty IPROP_VAI_TRO: "cum", "chitiet" hoặc "" (theo đuôi Part Number)
+Function VaiTroEp(d As Document) As String
+    If IPROP_VAI_TRO = "" Then Return ""
+    Dim t As String = KhongDau(LayIProp(d.PropertySets, "Inventor User Defined Properties", IPROP_VAI_TRO)).ToLower().Replace(" ", "")
+    If t = "tohop" OrElse t = "donvilap" OrElse t = "dvl" Then Return "cum"
+    If t = "chitiet" Then Return "chitiet"
+    Return ""
 End Function
 
 ' Cụm mạch điện tử: Tên gọi (Comments) hoặc Description bắt đầu bằng 1 chữ trong MACH_TU_KHOA
@@ -955,8 +981,9 @@ Function KiemTraMaHieu(pnTong As String) As System.Collections.Generic.List(Of S
         kq.Add(pnTong & " (file lắp tổng): không đúng cấu trúc AA.<ký hiệu sản phẩm>.XX...YY.ZZ")
         Return kq
     End If
+    ' mã ngành ngoài Phụ lục III: thường do đối tác cấp (rule Ma_Hieu_TT05 cho dùng) -> chỉ ghi chú
     Dim aa As Integer = CInt(mt.Groups(1).Value)
-    If aa < 1 OrElse aa > 19 Then kq.Add(pnTong & " (file lắp tổng): mã ngành " & mt.Groups(1).Value & " không có trong Phụ lục III (01-19)")
+    If aa < 1 OrElse aa > 19 Then m_GhiChu.Add("Mã ngành " & mt.Groups(1).Value & " của " & pnTong & " không có trong Phụ lục III (01-19).")
     Dim kh As String = mt.Groups(2).Value
     If System.Text.RegularExpressions.Regex.IsMatch(kh, "[^A-Z0-9Đ\-]") Then kq.Add(pnTong & " (file lắp tổng): ký hiệu " & kh & " ngoài chữ in hoa, số, gạch nối")
     Dim soNhom As Integer = mt.Groups(3).Value.Split("."c).Length - 1
@@ -968,6 +995,11 @@ Function KiemTraMaHieu(pnTong As String) As System.Collections.Generic.List(Of S
         Dim m As System.Text.RegularExpressions.Match = re.Match(pn)
         Dim lyDo As String = ""
         If Not m.Success Then
+            ' PN ngoại lệ đã khai vai trò (Ma_Hieu_TT05 > Giữ PN cũ): không cảnh báo
+            If VaiTroEp(cv.Doc) <> "" Then
+                m_SoNgoaiLe += 1
+                Continue For
+            End If
             lyDo = "không đúng cấu trúc mã"
         ElseIf m.Groups(1).Value <> mt.Groups(1).Value OrElse m.Groups(2).Value <> kh Then
             lyDo = "khác mã sản phẩm " & mt.Groups(1).Value & "." & kh
@@ -1023,7 +1055,7 @@ Sub TaoBangKe(oDrawDoc As DrawingDocument, asm As AssemblyDocument)
             Dim vAn As DrawingView = ThemHinhAn(sh, asm)
             Dim pl As PartsList = ThemPartsList(sh, vAn, asm)
             If pl Is Nothing Then
-                DatTenSheet(sh, TenSheet(asm, " BK"))
+                DatTenSheet(sh, TenSheet(asm, " BK"), PNDoc(asm))
                 Exit Do
             End If
             ' Chia nhóm TÀI LIỆU - ĐƠN VỊ LẮP - CHI TIẾT - SẢN PHẨM MUA ở tờ 1; tờ sau chép thứ tự dòng của tờ 1
@@ -1040,7 +1072,7 @@ Sub TaoBangKe(oDrawDoc As DrawingDocument, asm As AssemblyDocument)
             ElseIf Not SaoThuTuDong(plDau, pl) Then
                 m_GhiChu.Add("Bảng kê " & asm.DisplayName & " tờ " & (k + 1) & ": không xếp được dòng giống tờ 1, kiểm tra tay.")
             End If
-            DatTenSheet(sh, TenSheet(asm, " BK") & If(soTo > 1, " (tờ " & (k + 1) & ")", ""))
+            DatTenSheet(sh, TenSheet(asm, " BK") & If(soTo > 1, " (tờ " & (k + 1) & ")", ""), PNDoc(asm))
             DienKhungTen(sh, pn & " BK", tenCum, k + 1, soTo)
             Dim dau As Integer = k * BK_SO_DONG + 1
             Dim cuoi As Integer = Math.Min((k + 1) * BK_SO_DONG, soDongPL)
@@ -1072,7 +1104,7 @@ End Sub
 ' asm: file lắp (mạch điện tử: .iam hoặc .ipt)
 Sub TaoBanVeLap(oDrawDoc As DrawingDocument, asm As Document, laMach As Boolean)
     Dim toBL As Sheet = TaoToMoi(oDrawDoc, m_MauBVL)
-    DatTenSheet(toBL, TenSheet(asm, ""))
+    DatTenSheet(toBL, TenSheet(asm, ""), PNDoc(asm))
     If BVL_A3_NGANG AndAlso Not LaA3Ngang(toBL) Then DoiSangA3Ngang(toBL)
     ' Mạch: yêu cầu kỹ thuật của mạch thay ghi chú mẫu (đặt trước hình chiếu để bố trí tránh)
     If laMach AndAlso MACH_TAO_BO Then
@@ -1579,7 +1611,7 @@ End Sub
 ' =====================================================================
 Sub TaoChiTiet(oDrawDoc As DrawingDocument, modelDoc As Document)
     Dim oSheet As Sheet = TaoToMoi(oDrawDoc, m_MauBVCT)
-    DatTenSheet(oSheet, TenSheet(modelDoc, ""))
+    DatTenSheet(oSheet, TenSheet(modelDoc, ""), PNDoc(modelDoc))
     If XOA_GHI_CHU_MAU_BVCT Then XoaGhiChuMau(oSheet)
     CapNhatKhoiLuong(modelDoc)
     VeBaHinhChieu(oSheet, modelDoc, True)
@@ -2123,6 +2155,7 @@ Private m_ToBK As New System.Collections.Generic.Dictionary(Of String, System.Co
 Private m_SoMoi As Integer = 0
 Private m_SoBKLamLai As Integer = 0
 Private m_SoDoiTen As Integer = 0
+Private m_DoiTenTo As New System.Collections.Generic.List(Of String)   ' "tên cũ  →  tên mới"
 Private m_SoDoiCho As Integer = 0
 Private m_ToCoBalloonMoi As New System.Collections.Generic.List(Of Sheet)
 Private m_ChuaCoBalloon As New System.Collections.Generic.List(Of System.Collections.Generic.KeyValuePair(Of Sheet, String))
@@ -2146,6 +2179,19 @@ Sub CapNhat(oDrawDoc As DrawingDocument)
                "Mở bản vẽ trong đúng Project (.ipj) có workspace chứa bản vẽ và mô hình, hoặc chỉ lại đường dẫn" & vbCrLf & _
                "(Manage > Replace / Resolve Link) cho đến khi không còn file missing, rồi chạy lại rule.")
         Exit Sub
+    End If
+    ' Sau khi đổi Part Number (rule Ma_Hieu_TT05): chỉ đồng bộ PN, không động vào bảng kê, tờ, Balloon
+    If HOI_XAC_NHAN Then
+        Dim cd As DialogResult = MessageBox.Show("Bản vẽ: " & oDrawDoc.DisplayName & vbCrLf & "Mô hình: " & oAsmDoc.DisplayName & vbCrLf & vbCrLf & _
+            "Yes: CHỈ ĐỒNG BỘ PART NUMBER theo mô hình - tên tờ (cả tờ tấm mạch), dòng TÀI LIỆU của bảng kê," & vbCrLf & _
+            "       ô Ký hiệu của bảng kê mạch, khung tên tấm mạch. Không thêm / xóa / xếp lại tờ, không làm lại bảng kê." & vbCrLf & _
+            "No: CẬP NHẬT ĐẦY ĐỦ theo mô hình (bảng kê, tờ mới, Balloon, thứ tự tờ, tên tờ)." & vbCrLf & _
+            "Cancel: dừng.", TIEU_DE, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question)
+        If cd = DialogResult.Cancel Then Exit Sub
+        If cd = DialogResult.Yes Then
+            DongBoPN(oDrawDoc, oAsmDoc)
+            Exit Sub
+        End If
     End If
     Dim templatePath As String = TemplateCuaBanVe(oDrawDoc, oAsmDoc)
 
@@ -2777,31 +2823,217 @@ Function ViTriTo(oDrawDoc As DrawingDocument, sh As Sheet) As Integer
     Return 0
 End Function
 
-' Tờ đã có: thay Part Number đầu tên tờ bằng PN hiện tại (phần sau giữ nguyên)
+' Tờ đã có: thay Part Number đầu tên tờ bằng PN hiện tại (phần sau giữ nguyên); tờ tấm mạch theo PN tấm mạch
 Sub DoiTenToCu()
     For Each cv As CongViec In m_ViecLam
-        Dim pn As String = LayIProp(cv.Doc.PropertySets, "Design Tracking Properties", "Part Number")
+        Dim pn As String = PNDoc(cv.Doc)
         If pn = "" Then Continue For
-        For Each bang As System.Collections.Generic.Dictionary(Of String, System.Collections.Generic.List(Of Sheet)) In {m_ToChinh, m_ToBK}
-            Dim ds As System.Collections.Generic.List(Of Sheet) = Nothing
-            If Not bang.TryGetValue(cv.Doc.FullFileName, ds) Then Continue For
-            For Each sh As Sheet In ds
-                Try
-                    If LoaiTo(sh) = "TM" Then Continue For     ' tên tờ tấm mạch bắt đầu bằng PN tấm mạch
-                    Dim ten As String = TenGocSheet(sh)
-                    Dim k As Integer = ten.IndexOf(" ")
-                    Dim dau As String = If(k < 0, ten, ten.Substring(0, k))
-                    ' chỉ thay khi chữ đầu là Part Number (có dấu chấm và chữ số)
-                    If dau = pn OrElse Not dau.Contains(".") OrElse dau.IndexOfAny("0123456789".ToCharArray()) < 0 Then Continue For
-                    m_TenSheet.Remove(ten)
-                    DatTenSheet(sh, pn & If(k < 0, "", ten.Substring(k)))
-                    m_SoDoiTen += 1
-                Catch
-                End Try
-            Next
+        Dim pnTam As String = If(cv.LaMach, TaoThongTinMach(cv.Doc).PNTam, "")
+        For Each sh As Sheet In CacToCua(cv.Doc.FullFileName)
+            Try
+                If DoiPNTenTo(sh, If(LoaiTo(sh) = "TM", pnTam, pn)) Then m_SoDoiTen += 1
+            Catch
+            End Try
         Next
     Next
 End Sub
+
+' Mọi tờ đã có của 1 file mô hình (tờ chính rồi tờ bảng kê)
+Function CacToCua(f As String) As System.Collections.Generic.List(Of Sheet)
+    Dim kq As New System.Collections.Generic.List(Of Sheet)
+    For Each bang As System.Collections.Generic.Dictionary(Of String, System.Collections.Generic.List(Of Sheet)) In {m_ToChinh, m_ToBK}
+        Dim ds As System.Collections.Generic.List(Of Sheet) = Nothing
+        If bang.TryGetValue(f, ds) Then kq.AddRange(ds)
+    Next
+    Return kq
+End Function
+
+' Thay Part Number đầu tên tờ bằng pnMoi. PN cũ: thuộc tính PN của tờ (ghi lúc đặt tên, từ v1.4); tờ cũ hơn
+' hoặc tên đã sửa tay: chữ đầu tên tờ, chỉ khi trông như Part Number (có dấu chấm và chữ số). True = đã đổi
+Function DoiPNTenTo(sh As Sheet, pnMoi As String) As Boolean
+    If pnMoi = "" Then Return False
+    Dim ten As String = TenGocSheet(sh)
+    Dim cu As String = ThuocTinhTo(sh, "PN")
+    If cu = "" OrElse Not ten.StartsWith(cu, StringComparison.Ordinal) Then
+        Dim k As Integer = ten.IndexOf(" ")
+        cu = If(k < 0, ten, ten.Substring(0, k))
+        If Not cu.Contains(".") OrElse cu.IndexOfAny("0123456789".ToCharArray()) < 0 Then Return False
+    End If
+    If cu = pnMoi Then
+        GhiThuocTinhTo(sh, "PN", pnMoi)
+        Return False
+    End If
+    m_TenSheet.Remove(ten)
+    DatTenSheet(sh, pnMoi & ten.Substring(cu.Length), pnMoi)
+    m_DoiTenTo.Add(ten & "  →  " & TenGocSheet(sh))
+    Return True
+End Function
+
+
+
+' =====================================================================
+'  CHỈ ĐỒNG BỘ PART NUMBER (bản vẽ đã xuất, sau khi đổi PN bằng rule Ma_Hieu_TT05)
+' =====================================================================
+' PN trên bản vẽ phần lớn là trường iProperty của mô hình (ô ký hiệu khung tên, cột Ký hiệu của Parts List,
+' khung tên KM / BS) nên tự đổi theo. Chỗ ghi PN bằng chữ thì sửa ở đây:
+'   - tên tờ (cả tờ tấm mạch: PN tấm mạch)
+'   - dòng TÀI LIỆU của bảng kê (dòng tự do có ô Ký hiệu)
+'   - bảng kê mạch: chữ trong cột Ký hiệu của lưới ("<PN> BL / KM / BS", PN tấm mạch)
+'   - khung tên tấm mạch (ô PN ghi tĩnh): tạo khung tên mới theo PN mới, gắn lại cho các tờ tấm mạch
+' Không thêm / xóa / xếp lại tờ, không làm lại bảng kê. Không tự lưu.
+Private m_SoDongTL As Integer = 0
+Private m_SoOBKMach As Integer = 0
+Private m_SoKhungTenTam As Integer = 0
+
+Sub DongBoPN(oDrawDoc As DrawingDocument, oAsmDoc As AssemblyDocument)
+    Dim batDau As DateTime = DateTime.Now
+    m_DaXet.Add(oAsmDoc.FullFileName)
+    LapKeHoach(oAsmDoc)
+    DocToCu(oDrawDoc)
+    For Each sh As Sheet In oDrawDoc.Sheets
+        m_TenSheet.Add(TenGocSheet(sh))
+    Next
+    Dim saoLuu As String = ""
+    If SAO_LUU_TRUOC_CAP_NHAT Then
+        saoLuu = LuuBanSao(oDrawDoc)
+        If saoLuu = "" AndAlso HOI_XAC_NHAN AndAlso _
+           MessageBox.Show("Không lưu được bản sao (xem lỗi ở báo cáo). Vẫn đồng bộ?", TIEU_DE, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) <> DialogResult.Yes Then Exit Sub
+    End If
+
+    Dim khongCoTo As Integer = 0
+    ThisApplication.ScreenUpdating = False
+    Try
+        For Each cv As CongViec In m_ViecLam
+            Dim pn As String = PNDoc(cv.Doc)
+            Dim cacTo As System.Collections.Generic.List(Of Sheet) = CacToCua(cv.Doc.FullFileName)
+            If cacTo.Count = 0 Then
+                khongCoTo += 1
+                Continue For
+            End If
+            If pn = "" Then Continue For
+            Try
+                Dim m As ThongTinMach = If(cv.LaMach, TaoThongTinMach(cv.Doc), Nothing)
+                Dim toTam As New System.Collections.Generic.List(Of Sheet)
+                For Each sh As Sheet In cacTo
+                    Dim loai As String = LoaiTo(sh)
+                    If DoiPNTenTo(sh, If(loai = "TM", If(m Is Nothing, "", m.PNTam), pn)) Then m_SoDoiTen += 1
+                    If m IsNot Nothing AndAlso loai = "BK" Then m_SoOBKMach += SuaBKMach(sh, m)
+                    If m IsNot Nothing AndAlso loai = "TM" Then toTam.Add(sh)
+                    If sh.PartsLists.Count > 0 Then m_SoDongTL += SuaDongTaiLieu(sh, pn)
+                Next
+                If toTam.Count > 0 Then m_SoKhungTenTam += SuaKhungTenTam(oDrawDoc, toTam, m)
+            Catch ex As Exception
+                m_SoLoi += 1
+                m_GhiChu.Add("LỖI " & pn & " (" & cv.Doc.DisplayName & "): " & ex.Message)
+            End Try
+        Next
+    Finally
+        DongDocTam()
+        ThisApplication.ScreenUpdating = True
+    End Try
+
+    Dim tong As Integer = m_SoDoiTen + m_SoDongTL + m_SoOBKMach + m_SoKhungTenTam
+    Dim bc As String = If(tong = 0, "Part Number trên bản vẽ đã khớp mô hình, không phải sửa gì.", _
+                          "Đã đồng bộ Part Number (" & CInt((DateTime.Now - batDau).TotalSeconds) & " giây). Bản vẽ CHƯA LƯU: kiểm tra rồi bấm Save.") & vbCrLf & _
+                       "  - Đổi tên: " & m_SoDoiTen & " tờ" & vbCrLf & _
+                       "  - Dòng TÀI LIỆU của bảng kê: " & m_SoDongTL & vbCrLf & _
+                       "  - Ô Ký hiệu của bảng kê mạch: " & m_SoOBKMach & vbCrLf & _
+                       "  - Khung tên tấm mạch: " & m_SoKhungTenTam & " tờ" & vbCrLf & _
+                       "  - Lỗi: " & m_SoLoi
+    If khongCoTo > 0 Then bc &= vbCrLf & vbCrLf & khongCoTo & " cụm / chi tiết trong mô hình chưa có tờ: chạy lại rule, chọn No (cập nhật đầy đủ) để thêm."
+    ' Tên file .idw theo PN tổng lúc xuất: rule không tự đổi tên file
+    Dim pnTong As String = PNDoc(oAsmDoc)
+    If pnTong <> "" AndAlso Not String.Equals(System.IO.Path.GetFileNameWithoutExtension(oDrawDoc.FullFileName), TenFileHopLe(pnTong), StringComparison.OrdinalIgnoreCase) Then
+        bc &= vbCrLf & vbCrLf & "Tên file bản vẽ " & System.IO.Path.GetFileName(oDrawDoc.FullFileName) & " khác Part Number tổng " & pnTong & _
+              ": dùng File > Save As nếu muốn đổi tên (file cũ giữ nguyên)."
+    End If
+    If saoLuu <> "" AndAlso tong > 0 Then bc &= vbCrLf & vbCrLf & "Bản sao trước khi đồng bộ:" & vbCrLf & "  " & saoLuu
+    If m_DoiTenTo.Count > 0 Then bc &= vbCrLf & vbCrLf & "Tờ đổi tên:" & DanhSach(m_DoiTenTo, 20)
+    If m_GhiChu.Count > 0 Then bc &= vbCrLf & vbCrLf & "Ghi chú:" & DanhSach(m_GhiChu, 15)
+    BaoCao(bc)
+End Sub
+
+' Dòng TÀI LIỆU của bảng kê = dòng tự do có ô Ký hiệu (tiêu đề nhóm, dòng trống không có): PN của cụm
+Function SuaDongTaiLieu(sh As Sheet, pn As String) As Integer
+    Dim n As Integer = 0
+    For Each pl As PartsList In sh.PartsLists
+        Dim c As Integer = TimCot(pl, BK_COT_KY_HIEU, "")
+        If c = 0 Then Continue For
+        For i As Integer = 1 To pl.PartsListRows.Count
+            Dim row As PartsListRow = pl.PartsListRows.Item(i)
+            If Not row.Custom Then Continue For
+            Dim v As String = GiaTriO(row, c)
+            If v = "" OrElse v = pn Then Continue For
+            row.Item(c).Value = pn
+            n += 1
+        Next
+    Next
+    Return n
+End Function
+
+' Bảng kê mạch: chữ trong cột Ký hiệu của lưới - "<PN> BL", "<PN> KM", "<PN> BS", còn lại là PN tấm mạch
+Function SuaBKMach(sh As Sheet, m As ThongTinMach) As Integer
+    Dim l As LuoiBang = DocLuoi(sh)
+    If l Is Nothing Then
+        m_GhiChu.Add("Tờ " & TenGocSheet(sh) & ": không đọc được lưới bảng kê mạch, sửa tay cột Ký hiệu.")
+        Return 0
+    End If
+    Dim i As Integer = l.Cot("kyhieu")
+    Dim x0 As Double = l.X(i), x1 As Double = l.X(i + 1)
+    Dim n As Integer = 0
+    For Each sk As DrawingSketch In sh.Sketches
+        If sk.Name = TEN_SK_SO_TO Then Continue For
+        Dim sua As New List(Of KeyValuePair(Of Inventor.TextBox, String))
+        For Each t As Inventor.TextBox In sk.TextBoxes
+            If t.Origin.X <= x0 OrElse t.Origin.X >= x1 Then Continue For
+            Dim s As String = t.Text.Trim()
+            If s = "" Then Continue For
+            Dim moi As String = m.PNTam
+            For Each duoi As String In New String() {" BL", " KM", " BS"}
+                If s.EndsWith(duoi) Then moi = m.PN & duoi
+            Next
+            If s <> moi Then sua.Add(New KeyValuePair(Of Inventor.TextBox, String)(t, moi))
+        Next
+        If sua.Count = 0 Then Continue For
+        sk.Edit()
+        Try
+            For Each kv As KeyValuePair(Of Inventor.TextBox, String) In sua
+                kv.Key.FormattedText = BocDinhDang(kv.Key.FormattedText, Esc(kv.Value))
+                n += 1
+            Next
+        Finally
+            sk.ExitEdit()
+        End Try
+    Next
+    Return n
+End Function
+
+' Khung tên tấm mạch ghi tĩnh PN tấm mạch: PN đổi thì tạo khung tên theo PN mới (giữ bản rút gọn cho tờ sau),
+' gắn lại cho các tờ; khung tên cũ không còn tờ nào dùng thì xóa và lấy lại tên cũ cho khung tên mới
+Function SuaKhungTenTam(oDrawDoc As DrawingDocument, ds As System.Collections.Generic.List(Of Sheet), m As ThongTinMach) As Integer
+    Dim n As Integer = 0
+    Dim cu As New System.Collections.Generic.Dictionary(Of TitleBlockDefinition, TitleBlockDefinition)   ' cũ -> mới
+    For Each sh As Sheet In ds
+        If sh.TitleBlock Is Nothing Then Continue For
+        Dim def As TitleBlockDefinition = sh.TitleBlock.Definition
+        If KhungTenCoChu(def, Esc(m.PNTam)) Then Continue For
+        Dim moi As TitleBlockDefinition = KhungTenMach(oDrawDoc, "TM", def.Name.EndsWith(TEN_KT_TO_SAU), m)
+        If moi Is Nothing OrElse moi Is def Then Continue For
+        DoiKhungTen(sh, moi)
+        If Not cu.ContainsKey(def) Then cu(def) = moi
+        n += 1
+    Next
+    For Each kv As KeyValuePair(Of TitleBlockDefinition, TitleBlockDefinition) In cu
+        Try
+            If kv.Key.IsReferenced Then Continue For
+            Dim ten As String = kv.Key.Name
+            kv.Key.Delete()
+            If ten.StartsWith(TEN_KT_TM & MaMach(m)) Then kv.Value.Name = ten
+        Catch
+        End Try
+    Next
+    Return n
+End Function
 
 
 
@@ -3814,7 +4046,7 @@ End Function
 Function TaoToBKMach(oDrawDoc As DrawingDocument, m As ThongTinMach) As Sheet
     If m_MauBK Is Nothing Then Return Nothing
     Dim sh As Sheet = TaoToBang(oDrawDoc, m, m_MauBK, Nothing)
-    DatTenSheet(sh, TenSheet(m.Doc, " BK"))
+    DatTenSheet(sh, TenSheet(m.Doc, " BK"), m.PN)
     DanhDauTo(sh, "BK")
     m_SoToBK += 1
     Return sh
@@ -3885,7 +4117,7 @@ Function TaoThongKe(oDrawDoc As DrawingDocument, m As ThongTinMach) As String
         Do
             If sh Is Nothing Then
                 sh = TaoToBang(oDrawDoc, m, m_MauBK, KhungTenMach(oDrawDoc, "KM", cacTo.Count > 0, m))
-                DatTenSheet(sh, TenSheet(m.Doc, " KM") & If(cacTo.Count > 0, " (tờ " & (cacTo.Count + 1) & ")", ""))
+                DatTenSheet(sh, TenSheet(m.Doc, " KM") & If(cacTo.Count > 0, " (tờ " & (cacTo.Count + 1) & ")", ""), m.PN)
                 DanhDauTo(sh, "KM")
                 cacTo.Add(sh)
                 l = DocLuoi(sh)
@@ -3946,7 +4178,7 @@ Function TaoSoDo(oDrawDoc As DrawingDocument, m As ThongTinMach) As String
             End Try
         End If
         ChenAnh(oDrawDoc, sh, m.Anh(k), MaMach(m) & " tờ " & (k + 1))
-        DatTenSheet(sh, TenSheet(m.Doc, " BS") & If(m.Anh.Count > 1, " (tờ " & (k + 1) & ")", ""))
+        DatTenSheet(sh, TenSheet(m.Doc, " BS") & If(m.Anh.Count > 1, " (tờ " & (k + 1) & ")", ""), m.PN)
         DanhDauTo(sh, "BS")
         cacTo.Add(sh)
     Next
@@ -4016,7 +4248,7 @@ Function TaoTamMach(oDrawDoc As DrawingDocument, m As ThongTinMach) As String
         Catch ex As Exception
             m_GhiChu.Add("Tấm mạch " & m.Ten & " tờ " & (k + 1) & ": " & ex.Message)
         End Try
-        DatTenSheet(sh, m.PNTam & " - " & MACH_TEN_TAM & " " & m.Ten & " (tờ " & (k + 1) & ")")
+        DatTenSheet(sh, m.PNTam & " - " & MACH_TEN_TAM & " " & m.Ten & " (tờ " & (k + 1) & ")", m.PNTam)
         DanhDauTo(sh, "TM")
         cacTo.Add(sh)
     Next
@@ -4347,6 +4579,15 @@ End Sub
 
 ' Đánh dấu loại tờ (BK, BL, KM, BS, TM của mạch) để lần cập nhật nhận ra
 Sub DanhDauTo(sh As Sheet, loai As String)
+    GhiThuocTinhTo(sh, "Loai", loai)
+End Sub
+
+Function LoaiTo(sh As Sheet) As String
+    Return ThuocTinhTo(sh, "Loai")
+End Function
+
+' Thuộc tính của tờ trong AttributeSet "STV": Loai (loại tờ), PN (Part Number đầu tên tờ)
+Sub GhiThuocTinhTo(sh As Sheet, ten As String, gt As String)
     Try
         Dim a As AttributeSet
         Try
@@ -4355,17 +4596,17 @@ Sub DanhDauTo(sh As Sheet, loai As String)
             a = sh.AttributeSets.Add("STV")
         End Try
         Try
-            a.Item("Loai").Value = loai
+            a.Item(ten).Value = gt
         Catch
-            a.Add("Loai", ValueTypeEnum.kStringType, loai)
+            a.Add(ten, ValueTypeEnum.kStringType, gt)
         End Try
     Catch
     End Try
 End Sub
 
-Function LoaiTo(sh As Sheet) As String
+Function ThuocTinhTo(sh As Sheet, ten As String) As String
     Try
-        Return CStr(sh.AttributeSets.Item("STV").Item("Loai").Value)
+        Return CStr(sh.AttributeSets.Item("STV").Item(ten).Value)
     Catch
         Return ""
     End Try

@@ -17,7 +17,7 @@ $tam = Join-Path ([System.IO.Path]::GetTempPath()) ("MaHieuTT05_" + [guid]::NewG
 New-Item -ItemType Directory -Path $tam | Out-Null
 $vb = Join-Path $tam 'KiemThu.vb'
 $exe = Join-Path $tam 'KiemThu.exe'
-$noiDung = "Imports System`r`nImports System.Collections.Generic`r`nImports System.Text.RegularExpressions`r`nModule KiemThu`r`n" +
+$noiDung = "Imports System`r`nImports System.Collections.Generic`r`nImports System.Text.RegularExpressions`r`nImports Microsoft.VisualBasic`r`nModule KiemThu`r`n" +
            $cauHinh + "`r`n" + $loi + "`r`n" + $test + "`r`nEnd Module`r`n"
 [System.IO.File]::WriteAllText($vb, $noiDung, (New-Object System.Text.UTF8Encoding $true))
 
