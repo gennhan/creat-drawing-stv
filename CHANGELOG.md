@@ -2,6 +2,38 @@
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
 
+## 1.6 — 2026-12-24
+
+Sửa theo kết quả chạy trên dự án thật 19.MTA-BW600 (809 file, 292 tờ).
+
+### Sửa
+
+- **Trang bảng kê đầu tiên mất bảng** (`Creat_Drawing_STV` v1.6): file lắp tổng có BOM *Structured* đặt *All Levels*, rule xin Parts List kiểu *First Level* nên Inventor từ chối. Nay chọn kiểu theo BOM của từng cụm (cả Balloon). Không tạo được bảng thì tính là lỗi và ghi đầu báo cáo.
+  - Bản vẽ đã xuất: chạy *Cập nhật đầy đủ*, tờ bảng kê rỗng được nhận ra và làm lại.
+- Bảng kê có nhiều tên dài tràn xuống khung tên: chia trang theo chiều cao thật (`BK_PL_DUOI`), tiêu đề nhóm không đứng cuối trang.
+- **Linh kiện ảo** (cáp, vật tư phụ không có file) trong bảng kê: tên nằm ở *Title* nên rơi vào cột *Miền* rộng 6 mm, mỗi dòng cao gần cả trang, cột Tên gọi trống. Nay Tên gọi lấy *Comments* / *Title* / *Description*, cột Miền bỏ chữ dài (`BK_MIEN_DAI`), không ghi nhầm Khổ giấy.
+- Tờ mang tên `Copy of …` khi tên gọi có ký tự Inventor không nhận (`\ / : * ? " < > | , ; =`): `2,0` thành `2.0`, còn lại thay bằng `-`; cập nhật / đồng bộ PN đặt lại tên cho tờ cũ, kể cả tờ `NO_PART`.
+- **Cảnh báo trùng mã sai** (`Ma_Hieu_TT05` v1.3): PN đánh lại ngoài rule thì sổ đăng ký cũ hơn mô hình, mỗi mã bị báo là "của file khác". Nay ghép sổ theo file, chỉ báo 1 dòng tổng kết; trạng thái mới *Mã đã chuyển cho file khác*. Áp dụng không còn ghi đè mất lịch sử của file khác.
+- Đường dẫn trong sổ ghi tương đối: chuyển thư mục dự án sang chỗ khác sổ vẫn đúng.
+- Cụm lồng trong đơn vị lắp mang số đơn vị lắp ngang hàng cùng tổ hợp (cụm dùng chung) không còn bị cảnh báo lệch vị trí.
+- Thanh khung: *Comments* chỉ dùng nguyên văn khi có `L=`; các thanh cùng tên được gộp dòng cả khi PN trong file thanh để trống.
+
+## 1.5 — 2026-12-24
+
+### Thêm
+
+- **Khung Frame Generator** (*Design > Insert Frame*) ở cả hai rule, nhận theo dấu của Frame Generator trong file:
+  - `Ma_Hieu_TT05` v1.2: chỉ cụm khung có PN, đánh 1 lần; thanh khung, tấm bịt không cấp PN. Khung Phantom (mặc định của Inventor) trước đây không có trong bảng duyệt, nay có.
+  - Khung nằm một mình trong cụm và chưa có PN: mặc định *Theo cụm cha*, PN của cụm chính là PN khung. Khung nằm cùng chi tiết khác: có PN riêng; trong đơn vị lắp thì lấy số chi tiết.
+  - Khi áp dụng, khung có PN được đổi BOM Structure từ *Phantom* sang *Normal*, nếu không bảng kê không thấy khung. `Creat_Drawing_STV` hỏi trước khi đổi; người dùng dừng giữa chừng thì trả lại Phantom.
+- `Creat_Drawing_STV` v1.5, bảng kê: thanh khung ở nhóm **CHI TIẾT** (trước đây ở *SẢN PHẨM MUA* vì là chi tiết Content Center), ô Ký hiệu trống, tên theo tiêu chuẩn kỹ thuật, ví dụ `Thép hộp 60 x 30 x 2 JIS G 3466; L=1600`. Cấu hình: `KHUNG_LOAI`, `KHUNG_VAT_LIEU`, `KHUNG_SO_LE`, `KHUNG_DAU_PHAY`.
+- Kiểm thử lõi cho `Creat_Drawing_STV` (tên gọi thanh khung), chạy chung bằng `test\chay_kiem_thu.ps1`.
+
+### Sửa
+
+- Cột *S.lượng* của thanh khung ghi số thanh, không phải tổng chiều dài (`2740.000 mm`).
+- Bổ sung Balloon khi cập nhật bản vẽ: nhận linh kiện nằm trong cụm Phantom, và không thêm Balloon thứ hai cho dòng gộp nhiều file giống nhau.
+
 ## 1.4 — 2026-12-21
 
 ### Thêm

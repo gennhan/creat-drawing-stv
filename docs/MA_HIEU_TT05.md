@@ -105,13 +105,16 @@ flowchart TD
    | *Cấp số mới* | Bỏ mã cũ (số cũ vẫn giữ chỗ), lấy số mới theo cụm cha hiện tại |
    | *Nhập tay* | PN gõ trong bảng: đúng TT05 thì xét như mã có sẵn, không thì là ngoại lệ |
    | *Sản phẩm mua* | Chỉ cho dòng PN trống: không mã, không bản vẽ |
+   | *Theo cụm cha* | Chỉ cho khung Frame Generator: khung không có PN riêng, thanh khung ghi ở bảng kê của cụm cha. Mặc định khi khung nằm một mình trong cụm và chưa có PN |
 
    Mỗi lần sửa, rule tính lại cả cây (mã cụm đổi thì số của file con đổi theo).
 7. **Sổ đăng ký** `Ma hieu TT05.csv` (UTF-8, dấu phân cách theo Excel của máy: `;` hoặc `,`), cột *Mã, File, Tên gọi, Vai trò, Ngày cấp, Trạng thái, Mã cũ*. Ghi khi áp dụng:
-   - Mã đang dùng → *Đang dùng*. File đổi mã: dòng cũ đổi thành mã mới, mã cũ sang cột *Mã cũ*, giữ ngày cấp.
+   - Ghép dòng sổ với mô hình theo **file** (đường dẫn tương đối với thư mục sổ; file dời thư mục thì theo tên file), không theo mã. File đổi mã: sửa mã trên dòng của file, mã cũ sang cột *Mã cũ*, giữ ngày cấp. PN đánh lại hàng loạt nên mã cũ của file này thành mã của file kia vẫn ghi đúng.
    - Chạy trên file lắp tổng: mã không còn trong mô hình → *Không còn trong mô hình*. Không xóa dòng nào.
-   - Mã đang giữ mà trong sổ là của file khác → cảnh báo.
+   - Dòng có mã nay do file khác dùng → *Mã đã chuyển cho file khác*.
+   - Mã đang giữ mà trong sổ là của file khác: file đó vẫn còn trong mô hình thì sổ cũ, chỉ báo 1 dòng tổng kết; file đó không còn thì cảnh báo.
    - Sổ sửa tay bằng Excel vẫn đọc được: cột theo tên tiêu đề, bỏ dòng `sep=` và dòng trống.
+8. **Khung Frame Generator** (nhận theo DocumentInterest `FrameDoc` / `FrameMemberDoc`): khung là cụm, chỉ cấp 1 PN; thanh khung không cấp. Khung Phantom không có trong Structured BOM nên rule tìm theo occurrence. Khung nằm trong đơn vị lắp lấy số chi tiết, kèm cảnh báo. Áp dụng: khung có PN → BOM *Normal*, theo cụm cha → *Phantom*. Chi tiết tự thêm vào cụm khung (tấm mã…) vẫn được cấp PN.
 
 ## 5. Chạy rule
 
@@ -148,4 +151,4 @@ Phần **LÕI** cuối rule (phân tích mã, kiểm tra ký hiệu, vai trò th
 .\test\chay_kiem_thu.ps1
 ```
 
-Script ghép mục `CẤU HÌNH` + `LÕI` của rule với [`test/Ma_Hieu_TT05_test.vb`](../test/Ma_Hieu_TT05_test.vb), biên dịch bằng `vbc.exe` rồi chạy (189 phép kiểm tra): 12 ví dụ mã của Thông tư, các ký hiệu mẫu của Điều 16, vai trò theo mã, cấp số, kiểm tra vị trí, tiền tố đối tác (`25.TB-MP-HLCTDK`, chữ thường, dán cả mã đầy đủ), đổi tiền tố giữ số hiệu, PN mặc định, CSV và sổ đăng ký (đổi mã, mã không còn, đọc sổ sửa tay).
+Script ghép mục `CẤU HÌNH` + `LÕI` của rule với [`test/Ma_Hieu_TT05_test.vb`](../test/Ma_Hieu_TT05_test.vb), biên dịch bằng `vbc.exe` rồi chạy (200 phép kiểm tra): 12 ví dụ mã của Thông tư, các ký hiệu mẫu của Điều 16, vai trò theo mã, cấp số, kiểm tra vị trí, tiền tố đối tác (`25.TB-MP-HLCTDK`, chữ thường, dán cả mã đầy đủ), đổi tiền tố giữ số hiệu, PN mặc định, CSV và sổ đăng ký (đổi mã, mã không còn, đọc sổ sửa tay).

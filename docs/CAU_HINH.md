@@ -150,9 +150,15 @@ Dùng khi chạy rule lúc đang mở file `.idw` (xem [README](../README.md#-c�
 | `BK_PL_TRAI` | `20` mm | Mép trái Parts List (gốc là góc dưới-trái tờ A4) |
 | `BK_PL_TREN` | `277` mm | Mép trên Parts List |
 | `BK_SO_DONG` | `29` | Số dòng tối đa trên một tờ bảng kê; nhiều hơn thì thêm tờ |
+| `BK_PL_DUOI` | `45` | Mép dưới thấp nhất của bảng (mm). Tên dài xuống nhiều dòng làm bảng cao hơn thì dòng thừa sang tờ sau, không đè khung tên |
+| `BK_MIEN_DAI` | `4` | Cột *Miền* của template lấy theo iProperty *Title*: chữ dài hơn số ký tự này bị bỏ |
 | `BK_CHIA_NHOM` | `True` | Chia nhóm TÀI LIỆU / ĐƠN VỊ LẮP / CHI TIẾT / SẢN PHẨM MUA |
 | `BK_TEN_NHOM` | `{"TÀI LIỆU", "ĐƠN VỊ LẮP", "CHI TIẾT", "SẢN PHẨM MUA"}` | Chữ tiêu đề các nhóm |
 | `BK_TIEU_DE_GACH_CHAN` | `True` | Tiêu đề nhóm gạch chân, giữa cột Tên gọi. `False`: ghi thẳng vào ô Tên gọi |
+| `KHUNG_LOAI` | bảng | Loại thép của thanh khung Frame: {biểu thức tìm trong *Family* + *Description* (chữ thường, không dấu), tên loại, chữ đứng trước kích thước}; lấy dòng khớp đầu tiên |
+| `KHUNG_VAT_LIEU` | bảng | {biểu thức tìm trong *Material*, mẫu tên với `{0}` = loại thanh, `"x"` = bỏ tiêu chuẩn}; không khớp: `Thép {0}` |
+| `KHUNG_SO_LE` | `1` | Số lẻ tối đa của chiều dài thanh (mm) |
+| `KHUNG_DAU_PHAY` | `","` | Dấu thập phân trong kích thước, chiều dài thanh |
 | `BK_MUA_BO_KY_HIEU` | `True` | Sản phẩm mua, chi tiết tiêu chuẩn: để trống cột Ký hiệu |
 | `BK_DIEN_KHO_GIAY` | `True` | Cột Khổ giấy lấy khổ thật của bản vẽ đã xuất |
 | `BK_CO_CHU` | `3.5` mm | Cỡ chữ tiêu đề nhóm khi không đọc được từ style Parts List |

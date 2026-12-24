@@ -16,6 +16,21 @@ Function So(s As String) As String()
     Return s.Split("."c)
 End Function
 
+' Mô hình hiện tại: "mã|PN trước khi ghi|file"
+Function Cay(ParamArray ds As String()) As List(Of DongSo)
+    Dim kq As New List(Of DongSo)
+    For Each x As String In ds
+        Dim o As String() = x.Split("|"c)
+        kq.Add(New DongSo With {.Ma = o(0), .MaCu = o(1), .File = o(2)})
+    Next
+    Return kq
+End Function
+
+Function DongCua(ds As List(Of DongSo), f As String) As String
+    Dim d As DongSo = ds.Find(Function(x As DongSo) x.File = f)
+    Return If(d Is Nothing, "", d.Ma & "|" & d.MaCu & "|" & d.TrangThai)
+End Function
+
 Sub Main()
     Console.OutputEncoding = System.Text.Encoding.UTF8
 
@@ -136,21 +151,34 @@ Sub Main()
     KiemTra(String.Join("|", TachCSV(GhepCSV(New String() {"x,y", "Tên gọi", ""}, ","c), ","c)) = "x,y|Tên gọi|", "ghép rồi tách lại")
 
     Dim soDK As New List(Of DongSo)
-    CapNhatSo(soDK, "25.Y.01.00.00.00", "", "Cum 1.iam", "Thân", "Tổ hợp", "17/12/2026")
-    CapNhatSo(soDK, "25.Y.01.00.00.01", "Tấm đế", "Tam de.ipt", "Tấm đế", "Chi tiết", "17/12/2026")
+    Dim mh As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"Cum 1.iam", "Tam de.ipt"}
+    DongBoSo(soDK, Cay("25.Y.01.00.00.00||Cum 1.iam", "25.Y.01.00.00.01|Tấm đế|Tam de.ipt"), mh, True, "17/12/2026")
     KiemTra(soDK.Count = 2 AndAlso soDK(1).MaCu = "Tấm đế" AndAlso soDK(1).TrangThai = TT_DANG_DUNG, "thêm mã mới, ghi PN cũ")
-    ' đổi tiền tố: dòng cũ đổi thành mã mới, mã cũ sang cột Mã cũ (không thêm dòng)
-    CapNhatSo(soDK, "26.Z.01.00.00.00", "25.Y.01.00.00.00", "Cum 1.iam", "Thân", "Tổ hợp", "18/12/2026")
+    ' đổi tiền tố: sửa dòng của file, mã cũ sang cột Mã cũ (không thêm dòng); file không còn mã: đánh dấu, không xóa
+    DongBoSo(soDK, Cay("26.Z.01.00.00.00|25.Y.01.00.00.00|Cum 1.iam"), mh, True, "18/12/2026")
     KiemTra(soDK.Count = 2 AndAlso soDK(0).Ma = "26.Z.01.00.00.00" AndAlso soDK(0).MaCu = "25.Y.01.00.00.00" AndAlso soDK(0).NgayCap = "17/12/2026", "đổi mã: sửa dòng cũ, giữ ngày cấp")
-    CapNhatSo(soDK, "26.Z.01.00.00.00", "25.Y.01.00.00.00", "Cum 1.iam", "Thân", "Tổ hợp", "19/12/2026")
+    KiemTra(soDK(1).TrangThai = TT_KHONG_CON, "mã không còn trong mô hình được đánh dấu, không xóa")
+    DongBoSo(soDK, Cay("26.Z.01.00.00.00|25.Y.01.00.00.00|cum 1.iam", "25.Y.01.00.00.01|25.Y.01.00.00.01|Tam de.ipt"), mh, True, "19/12/2026")
     KiemTra(soDK(0).MaCu = "25.Y.01.00.00.00", "mã cũ không ghi lặp")
     KiemTra(String.Join("|", TachMaCu("a, b,,c")) = "a|b|c", "tách cột mã cũ")
-    Dim dang As New HashSet(Of String) From {"26.Z.01.00.00.00"}
-    DanhDauKhongCon(soDK, dang)
-    KiemTra(soDK(0).TrangThai = TT_DANG_DUNG AndAlso soDK(1).TrangThai = TT_KHONG_CON, "mã không còn trong mô hình được đánh dấu, không xóa")
-    CapNhatSo(soDK, "25.Y.01.00.00.01", "25.Y.01.00.00.01", "Tam de.ipt", "Tấm đế", "Chi tiết", "20/12/2026")
-    KiemTra(soDK(1).TrangThai = TT_DANG_DUNG AndAlso soDK(1).MaCu = "Tấm đế", "dùng lại: Đang dùng, PN cũ trùng mã không ghi thêm")
+    KiemTra(soDK.Count = 2 AndAlso soDK(1).TrangThai = TT_DANG_DUNG AndAlso soDK(1).MaCu = "Tấm đế", "dùng lại: Đang dùng, PN cũ trùng mã không ghi thêm")
 
+    ' PN đánh lại ngoài rule: mã của file A nay là mã của file B (dự án 19.MTA-BW600)
+    Dim dl As New List(Of DongSo)
+    mh = New HashSet(Of String)(StringComparer.OrdinalIgnoreCase) From {"A.iam", "B.iam", "moi\D.iam"}
+    DongBoSo(dl, Cay("19.X.03.00||A.iam", "19.X.02.00||B.iam", "19.X.05.00||C.iam", "19.X.06.00||cu\D.iam"), New HashSet(Of String) From {"A.iam", "B.iam", "C.iam", "cu\D.iam"}, True, "1")
+    DongBoSo(dl, Cay("19.X.04.00|19.X.04.00|A.iam", "19.X.03.00|19.X.03.00|B.iam", "19.X.05.00|19.X.05.00|E.iam", "19.X.06.00|19.X.06.00|moi\D.iam"), mh, True, "2")
+    KiemTra(DongCua(dl, "A.iam") = "19.X.04.00|19.X.03.00|Đang dùng", "đánh lại hàng loạt: file A (được " & DongCua(dl, "A.iam") & ")")
+    KiemTra(DongCua(dl, "B.iam") = "19.X.03.00|19.X.02.00|Đang dùng", "đánh lại hàng loạt: file B nhận mã cũ của A (được " & DongCua(dl, "B.iam") & ")")
+    KiemTra(DongCua(dl, "C.iam") = "19.X.05.00||" & TT_DA_CHUYEN AndAlso DongCua(dl, "E.iam") = "19.X.05.00||Đang dùng", "file C đã xóa, mã chuyển cho E: giữ lịch sử")
+    KiemTra(DongCua(dl, "moi\D.iam") = "19.X.06.00||Đang dùng" AndAlso dl.Count = 5, "file dời thư mục: vẫn dòng cũ")
+    DongBoSo(dl, Cay("19.X.04.00|19.X.04.00|A.iam"), mh, False, "3")
+    KiemTra(DongCua(dl, "B.iam").EndsWith("Đang dùng"), "mở riêng 1 cụm: không động vào dòng của cụm khác")
+    KiemTra(DuongDanSo("D:\P\01\Cum\A.iam", "D:\P\00") = "..\01\Cum\A.iam" AndAlso DuongDanSo("D:\P\00\A.iam", "D:\P\00\") = "A.iam", "đường dẫn tương đối trong sổ")
+    KiemTra(DuongDanSo("..\01\A.iam", "D:\P\00") = "..\01\A.iam" AndAlso DuongDanSo("E:\A.iam", "D:\P\00") = "E:\A.iam" AndAlso DuongDanSo("D:\P\A.iam", "") = "A.iam", "đường dẫn đã tương đối / khác ổ đĩa / không dùng sổ")
+    KiemTra(KiemTraViTri(So("01.01.02.00"), VT_DON_VI_LAP, 0, So("01.01.15.00"), VT_DON_VI_LAP, 0, 2) = "" AndAlso KiemTraViTri(So("01.01.02.00"), VT_DON_VI_LAP, 0, So("01.02.15.00"), VT_DON_VI_LAP, 0, 2) <> "", "cụm lồng trong ĐVL mang số ĐVL ngang hàng cùng tổ hợp")
+
+    soDK(1).TenGoi = "Tấm đế"
     For Each sep As Char In New Char() {";"c, ","c, ControlChars.Tab}
         Dim dong As List(Of String) = GhiSo(soDK, sep)
         KiemTra(dong.Count = 3 AndAlso dong(1).StartsWith("25.Y.01.00.00.01"), "ghi sổ xếp theo mã (" & AscW(sep) & ")")
@@ -165,6 +193,11 @@ Sub Main()
     Dim matDau As List(Of DongSo) = DocSo(New String() {"Ma,File", "25.Y.03.00.00.00,b.iam"}, sep2)
     KiemTra(matDau.Count = 1 AndAlso matDau(0).Ma = "25.Y.03.00.00.00" AndAlso matDau(0).File = "b.iam", "tiêu đề mất dấu: đọc theo thứ tự cột")
     KiemTra(DocSo(New String() {}, sep2).Count = 0, "sổ rỗng")
+
+    ' --- 8. Khung Frame Generator
+    KiemTra(LaPNKhungMacDinh("", "x.iam") AndAlso LaPNKhungMacDinh("Frame 1774835699971", "x.iam") AndAlso LaPNKhungMacDinh("Frame0001_MIR3", "x.iam") AndAlso LaPNKhungMacDinh("Khung lo", "Khung lo.iam"), "PN khung mặc định")
+    KiemTra(Not LaPNKhungMacDinh("18.XCT-KTSCQDT.06.01.01.00", "Frame 1774835699971.iam") AndAlso Not LaPNKhungMacDinh("Khung bàn", "Frame 1.iam"), "khung đã có PN riêng")
+    KiemTra(LaTheoCha("Theo cụm cha") AndAlso Not LaTheoCha("Chi tiết") AndAlso VaiTroTheoChu("Theo cụm cha") = VT_KHONG_RO, "khung theo cụm cha")
 
     Console.WriteLine("Đạt " & m_Dat & ", trượt " & m_Truot)
     If m_Truot > 0 Then Environment.Exit(1)

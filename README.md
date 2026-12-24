@@ -179,17 +179,20 @@ flowchart TD
     R["Dòng BOM"] --> Q1{"Virtual / Reference /<br/>Phantom?"}
     Q1 -- "Reference, Phantom" --> X["⛔ Bỏ qua"]
     Q1 -- "Virtual" --> M
-    Q1 -- "Không" --> Q2{"Content Center?"}
+    Q1 -- "Không" --> K{"Thanh khung<br/>Frame Generator?"}
+    K -- "Có" --> TK["🧱 CHI TIẾT<br/>chỉ 1 dòng bảng kê, không PN,<br/>không bản vẽ riêng"]
+    K -- "Không" --> Q2{"Content Center?"}
     Q2 -- "Có" --> M["🛒 SẢN PHẨM MUA<br/>không xuất 2D<br/>cột Ký hiệu để trống"]
     Q2 -- "Không" --> Q3{"Có Part Number và<br/>BOM khác Purchased?"}
     Q3 -- "Không" --> M
-    Q3 -- "Có" --> Q4{"File .iam và PN kết thúc '.00'<br/>(hoặc TT05 Vai trò = Tổ hợp /<br/>Đơn vị lắp)?"}
+    Q3 -- "Có" --> Q4{"File .iam và PN kết thúc '.00'<br/>(hoặc TT05 Vai trò = Tổ hợp /<br/>Đơn vị lắp, hoặc cụm khung Frame)?"}
     Q4 -- "Có" --> C["🧩 ĐƠN VỊ LẮP<br/>Bảng kê + Bản vẽ lắp<br/>rồi xét tiếp bên trong"]
     Q4 -- "Không" --> D["🔩 CHI TIẾT<br/>Bản vẽ chi tiết"]
 
     style M fill:#6E7681,color:#FFFFFF
     style C fill:#EE7600,color:#FFFFFF
     style D fill:#1F6FEB,color:#FFFFFF
+    style TK fill:#1F6FEB,color:#FFFFFF
     style X fill:#DA251D,color:#FFFFFF
 ```
 
@@ -201,6 +204,7 @@ Ví dụ:
 | `06.TB-CNLCT.01.00.00` | `.iam` | Cụm con (nhóm *ĐƠN VỊ LẮP* của bảng kê): BK + BL, rồi xét các chi tiết bên trong |
 | `06.TB-CNLCT.00.00.01` | `.ipt` | Bản vẽ chi tiết |
 | *(PN bất kỳ)* | `.ipt` Content Center | Sản phẩm mua, không xuất 2D |
+| *(PN Inventor tự đặt)* | thanh của khung Frame | 1 dòng nhóm *CHI TIẾT* của bảng kê, ô Ký hiệu trống, không xuất 2D — xem [Khung Frame Generator](#khung-frame-generator) |
 | *(trống)* | bất kỳ | Sản phẩm mua, không xuất 2D |
 
 > [!TIP]
@@ -210,6 +214,25 @@ Ví dụ:
 
 > [!NOTE]
 > **Mạch điện tử**: file `.iam` (hoặc `.ipt`) có đuôi `.00` mà *Comments* hoặc *Description* bắt đầu bằng **Mạch** / **PCB** (ví dụ `Mạch TBTT.01`) có **bộ bản vẽ mạch** (xem [Mạch điện tử](#-mạch-điện-tử)), không xuất bản vẽ chi tiết các linh kiện bên trong (Board, R1, C3…). Trong bảng kê của cụm cha, mạch nằm ở nhóm *ĐƠN VỊ LẮP*. Đổi chữ nhận diện ở `MACH_TU_KHOA`.
+
+---
+
+### Khung (Frame Generator)
+
+Khung dựng bằng *Design > Insert Frame* trong môi trường Assembly: Inventor tạo cụm `Frame ….iam`, file `Skeleton` và mỗi thanh một file `.ipt` Content Center. Cả hai rule nhận khung theo dấu của Frame Generator trong file, không theo tên file.
+
+| | Quy tắc |
+| :--- | :--- |
+| **Part Number** | Chỉ cụm khung có PN, đánh **1 lần** cho bản vẽ lắp khung. Thanh khung, tấm bịt không cấp PN (PN Inventor tự đặt trong file thanh giữ nguyên, vì Inventor gộp các thanh giống nhau theo PN đó) |
+| **Bản vẽ** | Khung có bảng kê + bản vẽ lắp. Thanh khung không có bản vẽ chi tiết |
+| **Bảng kê** | Thanh khung ở nhóm **CHI TIẾT**, sau các chi tiết có PN, theo thứ tự BOM; ô *Ký hiệu* trống; *S.lượng* là số thanh (BOM của Inventor ghi tổng chiều dài) |
+| **Tên gọi** | `<loại thép> <kích thước> <tiêu chuẩn>; L=<chiều dài mm>`, ví dụ `Thép hộp 60 x 30 x 2 JIS G 3466; L=1600`, `Thép góc L40 x 40 x 3 ISO 657-1; L=570`, `Thép ống inox 304 Ø48,3 x 3,6 ISO 4200; L=2648,3` |
+
+- **Tên gọi** lấy từ dữ liệu Content Center (*Standard*, *Size Designation*, *Family*), *Material* và tham số `G_L`. Muốn tên khác thì gõ vào *Comments* của file thanh, phải có `L=` (ví dụ `Hộp 40x40x3 mạ kẽm; L=930`): rule dùng nguyên văn. Thanh của thư viện riêng không có *Standard*: dùng PN (trống thì *Comments*) + chiều dài.
+- **Gộp dòng**: các thanh cùng tên gọi thành 1 dòng, S.lượng cộng dồn, kể cả khi PN trong file thanh khác nhau hoặc để trống.
+- **Khung nằm một mình trong cụm** (cụm chỉ có 1 khung, có thể kèm bu lông, sản phẩm mua, file phác thảo) và chưa có PN riêng: cụm đó chính là bản vẽ lắp khung. Khung bên trong không cần PN, các thanh nằm ở bảng kê của cụm.
+- **Khung nằm cùng chi tiết khác** (ví dụ bàn = khung + mặt bàn): khung có PN riêng, là 1 dòng *ĐƠN VỊ LẮP* của cụm. Khung nằm trong đơn vị lắp thì lấy số chi tiết (TT05 chỉ có 1 nhóm đơn vị lắp), vẫn có bảng kê + bản vẽ lắp.
+- **BOM Structure**: Inventor đặt khung là *Phantom*, bảng kê chỉ thấy các thanh chứ không thấy khung. Khung có PN riêng phải là *Normal*. `Ma_Hieu_TT05` đổi khi **Áp dụng** (cột *Kết quả* báo trước); `Creat_Drawing_STV` gặp khung có PN mà còn Phantom thì hỏi trước khi xuất. Không rule nào tự lưu file.
 
 ---
 
@@ -318,7 +341,7 @@ Khi cấp mã cho file **chưa có mã đúng**, rule `Ma_Hieu_TT05` chọn vai 
 
 - **Số mới = số lớn nhất đã dùng trong cùng nhóm + 1**, tính trên mọi mã đã có của sản phẩm (kể cả mã của file con) **và mọi mã trong sổ đăng ký** `Ma hieu TT05.csv` (mã của file đã xóa, mã cũ trước khi đổi). Rule **không lấp số bỏ trống**: số đó có thể đã nằm trên bản vẽ cũ.
 - **Ép vai trò**: thêm iProperty Custom **`TT05 Vai trò`** vào file với giá trị `Tổ hợp`, `Đơn vị lắp` hoặc `Chi tiết`. Ví dụ để một cụm thành đơn vị lắp nằm thẳng trong tổ hợp tầng 1 (`…01.00.03.00`), hoặc để một cụm `.iam` có bản vẽ chi tiết.
-- **Không cấp mã** cho: sản phẩm mua (*Purchased*, linh kiện ảo), chi tiết Content Center, dòng *Reference* / *Phantom*, linh kiện bên trong mạch điện tử, linh kiện bên trong cụm mang mã chi tiết. File **Part Number trống** mặc định là sản phẩm mua; chọn *Cấp số mới* trong bảng duyệt nếu đó là chi tiết mới.
+- **Không cấp mã** cho: sản phẩm mua (*Purchased*, linh kiện ảo), chi tiết Content Center, thanh khung [Frame Generator](#khung-frame-generator), dòng *Reference* / *Phantom*, linh kiện bên trong mạch điện tử, linh kiện bên trong cụm mang mã chi tiết. File **Part Number trống** mặc định là sản phẩm mua; chọn *Cấp số mới* trong bảng duyệt nếu đó là chi tiết mới.
 - **File mang mã của sản phẩm khác** (dùng chung giữa các sản phẩm) giữ nguyên mã, chỉ cảnh báo; file bên trong nó không được cấp mã.
 - Mỗi file chỉ xét **một lần**, ở cụm gặp đầu tiên trong BOM (như rule xuất bản vẽ).
 
@@ -345,7 +368,7 @@ Khi cấp mã cho file **chưa có mã đúng**, rule `Ma_Hieu_TT05` chọn vai 
 | Cây lắp / file, Tên gọi | Thụt lề theo cấp lắp |
 | Vai trò, Bản vẽ | Sản phẩm / Tổ hợp n / Đơn vị lắp / Chi tiết / Mua; bản vẽ `Creat_Drawing_STV` sẽ xuất: *BV lắp + BK*, *BV chi tiết*, *Bộ mạch*, *Không* |
 | PN hiện tại | Part Number trong file |
-| **Xử lý** | *Tự động*: giữ mã đúng, cấp số cho PN trống / mặc định / sai · *Giữ PN cũ*: giữ PN không theo TT05 (**ngoại lệ**) · *Cấp số mới*: bỏ mã cũ, lấy số mới · *Nhập tay*. Dòng **PN trống**: *Sản phẩm mua* (mặc định), *Cấp số mới*, *Nhập tay* |
+| **Xử lý** | *Tự động*: giữ mã đúng, cấp số cho PN trống / mặc định / sai · *Giữ PN cũ*: giữ PN không theo TT05 (**ngoại lệ**) · *Cấp số mới*: bỏ mã cũ, lấy số mới · *Nhập tay*. Dòng **PN trống**: *Sản phẩm mua* (mặc định), *Cấp số mới*, *Nhập tay*. Dòng **khung**: thêm *Theo cụm cha* (khung không có PN riêng) |
 | **PN áp dụng** | Part Number sẽ ghi; gõ vào ô này = *Nhập tay* |
 | Kết quả / kiểm tra | Giữ / Mới / Đổi tiền tố / Ngoại lệ, lỗi, cảnh báo của dòng |
 
@@ -420,7 +443,8 @@ CẢNH BÁO: …
 | *Tiền tố …: mã ngành … không có trong Phụ lục III* | Tiền tố dùng ngành ngoài `01`–`19` (thường do đối tác cấp); rule vẫn dùng |
 | *Tiền tố …: ký hiệu …: …* | Ký hiệu vi phạm Điều 16 (dài quá 12, có dấu chấm, chữ thường, dấu phẩy…) |
 | *PN … không theo cấu trúc TT05 của sản phẩm - giữ nguyên* | Dòng chọn *Giữ PN cũ* / *Nhập tay* với PN không đúng cấu trúc: ngoại lệ, ghi `TT05 Vai trò` khi Áp dụng |
-| *mã … trong sổ đăng ký là của …* | Mã đang giữ đã được cấp cho file khác trong sổ (file đổi tên, chép file, gõ tay trùng mã cũ) |
+| *mã này từng cấp cho … (không còn trong mô hình)* | Mã đang giữ trong sổ là của file đã xóa / đổi tên. **Áp dụng** chuyển mã sang file hiện tại; mã cũ đã ban hành thì chọn *Cấp số mới* |
+| *Sổ đăng ký cũ hơn mô hình: … file đã đổi mã ngoài rule* | PN được đánh lại mà không qua rule (gõ tay, công cụ khác). Không phải trùng mã; bấm **Áp dụng** để ghi lại sổ. Trùng mã thật giữa hai file luôn là **LỖI** |
 | *Không ghi được sổ đăng ký …* | Sổ đang mở trong Excel; Part Number vẫn được ghi, chạy lại sau khi đóng sổ |
 | *… thuộc sản phẩm khác …, giữ nguyên* | File mang mã có `AA.B__B` khác file lắp tổng |
 | *… khác tiền tố của cụm cha …* | Mã đúng cấu trúc nhưng không nằm dưới cụm cha hiện tại (file đã bị dời cụm, hoặc cụm cha vừa được cấp mã mới) |
@@ -768,7 +792,9 @@ creat-drawing-stv/
 - [x] **v1.3** — Mã hiệu theo TT05: rule `Ma_Hieu_TT05` cấp / kiểm tra Part Number.
 - [x] **v1.4** — `Ma_Hieu_TT05` v1.1: tiền tố đối tác cấp hoặc rule đề xuất, bảng duyệt Part Number, ngoại lệ, sổ đăng ký mã.
 - [x] **v1.4** — `Creat_Drawing_STV`: nhận loại bản vẽ theo `TT05 Vai trò` khi PN ngoại lệ; chế độ **chỉ đồng bộ Part Number** cho bản vẽ đã xuất.
-- [ ] Chạy thử `Ma_Hieu_TT05` v1.1 và chế độ chỉ đồng bộ PN trong Inventor trên dự án thật.
+- [x] **v1.5** — Khung Frame Generator: 1 PN cho khung, thanh khung ở nhóm *CHI TIẾT* với tên theo tiêu chuẩn.
+- [x] **v1.6** — Đã chạy *Cập nhật đầy đủ* trên bản chép bản vẽ thật 292 tờ (190 bản vẽ, 95 bảng kê, 18 phút, 0 lỗi): bảng kê của file tổng có BOM *All Levels*, chia trang theo chiều cao, linh kiện ảo, tên tờ; sổ đăng ký ghép theo file.
+- [ ] Chạy thử chế độ chỉ đồng bộ PN và bước đổi BOM khung trong Inventor trên dự án thật.
 - [ ] Chạy thử bước **ghi** Part Number của `Ma_Hieu_TT05` trên dự án thật (phần tính mã đã chạy thử ở chế độ giả lập).
 - [ ] Bộ template mẫu trong thư mục [`Template/`](Template/README.md).
 - [ ] Ảnh minh họa kết quả trong `docs/images/`.

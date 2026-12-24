@@ -95,7 +95,8 @@ Chi tiết mua (*Purchased*, không Part Number, Content Center) không có bả
 | **Normal** | Chi tiết hoặc cụm, tùy Part Number |
 | **Purchased** | Sản phẩm mua: chỉ có dòng trong bảng kê, không có bản vẽ |
 | **Reference**, **Phantom** | Bỏ qua |
-| Chi tiết **Content Center** | Sản phẩm mua (nhóm *SẢN PHẨM MUA*, cột Ký hiệu để trống) |
+| Thanh của **khung Frame** (*Insert Frame*) | 1 dòng nhóm *CHI TIẾT*, không PN, không bản vẽ riêng; tên dạng `Thép hộp 60 x 30 x 2 JIS G 3466; L=1600` |
+| Chi tiết **Content Center** khác | Sản phẩm mua (nhóm *SẢN PHẨM MUA*, cột Ký hiệu để trống) |
 | Linh kiện ảo (**Virtual**) | Sản phẩm mua |
 
 > [!TIP]

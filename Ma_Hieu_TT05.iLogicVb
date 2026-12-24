@@ -2,7 +2,7 @@ AddReference "System.Drawing"
 Imports System.Collections.Generic
 Imports System.Text.RegularExpressions
 ' =====================================================================
-' Ma Hieu TT05 v1.1 by GenNhan  (Ma_Hieu_TT05.iLogicVb - 12/2026)
+' Ma Hieu TT05 v1.3 by GenNhan  (Ma_Hieu_TT05.iLogicVb - 12/2026)
 ' Cấp và kiểm tra mã hiệu tài liệu thiết kế (Part Number) theo Thông tư 05/2026/TT-BQP (Điều 16, 17,
 ' Phụ lục III) cho mọi file của file lắp tổng (.iam) đang mở:
 '
@@ -25,6 +25,10 @@ Imports System.Text.RegularExpressions
 '   - ép vai trò: iProperty Custom IPROP_VAI_TRO = "Tổ hợp" / "Đơn vị lắp" / "Chi tiết"
 '   - không cấp mã: sản phẩm mua (Purchased, linh kiện ảo), Content Center, Reference / Phantom, linh kiện bên
 '     trong mạch điện tử; Part Number trống: mặc định là sản phẩm mua, bảng duyệt cho đổi sang cấp PN
+'   - khung Frame Generator (Design > Insert Frame): cụm khung chỉ có 1 PN (tổ hợp / đơn vị lắp như cụm thường; nằm
+'     trong đơn vị lắp thì lấy số chi tiết); thanh, tấm bịt của khung không cấp PN. Khung là thứ duy nhất trong cụm
+'     cha và chưa có PN riêng: PN của cụm cha chính là PN khung ("Theo cụm cha"). Khung có PN phải là BOM Normal
+'     (Inventor tạo ra là Phantom, bảng kê không thấy khung): rule đổi khi áp dụng.
 ' 3. Bảng duyệt theo cây lắp: mỗi file chọn Tự động / Giữ PN cũ (ngoại lệ không theo TT05, ghi IPROP_VAI_TRO
 '    để rule xuất bản vẽ biết là cụm hay chi tiết) / Cấp số mới / Nhập tay; tính lại cả cây sau mỗi lần sửa.
 ' 4. Áp dụng: ghi Part Number vào file nhưng KHÔNG lưu (xem rồi Save All), cập nhật sổ đăng ký, báo cáo
@@ -105,7 +109,7 @@ End Sub
 
 
 ' ============================ CẤU HÌNH ============================
-Private TIEU_DE As String = "Ma Hieu TT05 v1.1 by GenNhan"
+Private TIEU_DE As String = "Ma Hieu TT05 v1.3 by GenNhan"
 Private SO_NHOM_TO_HOP As Integer = 2      ' số nhóm tổ hợp khi file lắp tổng chưa có mã (có mã thì đếm theo mã đó);
                                            ' TT05 khuyến nghị không quá 5. 2 -> AA.B__B.XX.XX.YY.ZZ (như Mau_du_an)
 Private SO_CHU_SO As Integer = 2           ' chữ số mỗi nhóm khi chưa có mã: 2 (tối đa 99 / nhóm) hoặc 3
@@ -146,9 +150,11 @@ Private m_CanhBaoChung As New List(Of String)
 Private m_So As New List(Of DongSo)
 Private m_FileSo As String = ""
 Private m_SepSo As Char = ","c
+Private m_FileMoHinh As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)   ' mọi file của mô hình (dạng ghi trong sổ)
 Private m_SoMua As Integer = 0
 Private m_SoTieuChuan As Integer = 0
 Private m_SoTrongMach As Integer = 0
+Private m_SoThanhKhung As Integer = 0
 
 ' Cách xử lý từng file (cột Xử lý của bảng duyệt)
 Private Const QD_TU_DONG As Integer = 0   ' giữ mã đúng, cấp số cho PN sai / mặc định
@@ -156,7 +162,8 @@ Private Const QD_GIU As Integer = 1       ' giữ PN cũ kể cả không theo T
 Private Const QD_CAP_MOI As Integer = 2   ' bỏ mã cũ, cấp số mới
 Private Const QD_NHAP As Integer = 3      ' PN người dùng gõ vào bảng
 Private Const QD_MUA As Integer = 4       ' PN trống: sản phẩm mua, không cấp mã
-Private QD_TEN As String() = {"Tự động", "Giữ PN cũ", "Cấp số mới", "Nhập tay", "Sản phẩm mua"}
+Private Const QD_THEO_CHA As Integer = 5  ' khung không có PN riêng: thanh khung ghi ở bảng kê của cụm cha
+Private QD_TEN As String() = {"Tự động", "Giữ PN cũ", "Cấp số mới", "Nhập tay", "Sản phẩm mua", "Theo cụm cha"}
 
 Class Nut
     Public Doc As Document
@@ -171,6 +178,9 @@ Class Nut
     Public NgoaiLe As Boolean = False   ' giữ PN không theo cấu trúc TT05
     Public LaCum As Boolean             ' .iam (không phải cụm hàn) / mạch điện tử
     Public LaMach As Boolean
+    Public LaKhung As Boolean = False   ' cụm khung Frame Generator
+    Public KhungPhantom As Boolean = False
+    Public DaTheoCha As Boolean = False ' iProperty IPROP_VAI_TRO = TEN_THEO_CHA
     Public EpVaiTro As Integer = -1     ' VT_...; -1 = không ép / chưa rõ
     Public VaiTro As Integer = -1
     Public Tang As Integer = 0          ' tổ hợp: tầng 1..m_NTH
@@ -368,55 +378,134 @@ End Sub
 '  CÂY SẢN PHẨM, CẤP MÃ
 ' =====================================================================
 Sub DuyetBOM(asm As AssemblyDocument, cha As Nut)
+    ' Khung Phantom không có dòng trong Structured BOM (các thanh bị đẩy lên cụm cha): tìm theo occurrence, xét trước
+    DuyetKhungPhantom(asm.ComponentDefinition.Occurrences, cha)
     For Each r As BOMRow In DongBOM(asm)
         Dim def As ComponentDefinition = Nothing
         Try
             def = r.ComponentDefinitions.Item(1)
         Catch
         End Try
-        If def Is Nothing OrElse TypeOf def Is VirtualComponentDefinition Then
-            m_SoMua += 1
-            Continue For
-        End If
-        Dim bs As BOMStructureEnum = r.BOMStructure
-        If bs = BOMStructureEnum.kReferenceBOMStructure OrElse bs = BOMStructureEnum.kPhantomBOMStructure Then Continue For
-        Dim d As Document = CType(def.Document, Document)
-        If LaContentCenter(d) Then
-            m_SoTieuChuan += 1
-            Continue For
-        End If
-        If bs = BOMStructureEnum.kPurchasedBOMStructure Then
-            m_SoMua += 1
-            Continue For
-        End If
-        If Not m_DaXet.Add(d.FullFileName) Then Continue For
+        XetLinhKien(def, r.BOMStructure, cha)
+    Next
+    KhungTheoCha(cha)
+End Sub
 
-        Dim mach As Boolean = LaMachDienTu(d)
-        Dim cum As Boolean = mach OrElse (d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject AndAlso Not LaCumHan(d))
-        Dim n As New Nut(d, cum)
-        n.TenGoiF = TenGoi(d.PropertySets)
-        n.LaMach = mach
-        n.EpVaiTro = VaiTroTheoChu(LayIProp(d.PropertySets, "Inventor User Defined Properties", IPROP_VAI_TRO))
-        If n.EpVaiTro = VT_CHI_TIET Then n.LaCum = False
-        n.Cha = cha
-        cha.Con.Add(n)
-        If n.PNCu = "" Then
-            ' PN trống (như Creat_Drawing_STV: sản phẩm mua, không xuất 2D); không xét bên trong
-            n.PNTrong = True
-            n.QD = QD_MUA
+Sub XetLinhKien(def As ComponentDefinition, bs As BOMStructureEnum, cha As Nut)
+    If def Is Nothing OrElse TypeOf def Is VirtualComponentDefinition Then
+        m_SoMua += 1
+        Exit Sub
+    End If
+    If bs = BOMStructureEnum.kReferenceBOMStructure OrElse bs = BOMStructureEnum.kPhantomBOMStructure Then Exit Sub
+    Dim d As Document = CType(def.Document, Document)
+    ' trước Content Center: thanh khung cũng là chi tiết Content Center
+    If LaThanhKhung(d) Then
+        If m_DaXet.Add(d.FullFileName) Then m_SoThanhKhung += 1
+        Exit Sub
+    End If
+    If LaContentCenter(d) Then
+        m_SoTieuChuan += 1
+        Exit Sub
+    End If
+    If bs = BOMStructureEnum.kPurchasedBOMStructure Then
+        m_SoMua += 1
+        Exit Sub
+    End If
+    If Not m_DaXet.Add(d.FullFileName) Then Exit Sub
+    If LaKhung(d) Then
+        XetKhung(CType(d, AssemblyDocument), cha, False)
+        Exit Sub
+    End If
+
+    Dim mach As Boolean = LaMachDienTu(d)
+    Dim cum As Boolean = mach OrElse (d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject AndAlso Not LaCumHan(d))
+    Dim n As New Nut(d, cum)
+    n.TenGoiF = TenGoi(d.PropertySets)
+    n.LaMach = mach
+    n.EpVaiTro = VaiTroTheoChu(LayIProp(d.PropertySets, "Inventor User Defined Properties", IPROP_VAI_TRO))
+    If n.EpVaiTro = VT_CHI_TIET Then n.LaCum = False
+    n.Cha = cha
+    cha.Con.Add(n)
+    If n.PNCu = "" Then
+        ' PN trống (như Creat_Drawing_STV: sản phẩm mua, không xuất 2D); không xét bên trong
+        n.PNTrong = True
+        n.QD = QD_MUA
+        Exit Sub
+    End If
+    ' .iam đã mang mã chi tiết (không đuôi .00): là chi tiết như Creat_Drawing_STV, không xét bên trong
+    Dim mc As MaHieu = PhanTichMa(n.PNCu)
+    Dim tg As Integer
+    If n.LaCum AndAlso Not mach AndAlso mc.HopLe AndAlso mc.So.Length = m_NTH + 2 AndAlso VaiTroTheoMa(mc.So, m_NTH, tg) = VT_CHI_TIET Then n.LaCum = False
+    If mach Then
+        m_SoTrongMach += DemLinhKien(d)
+    ElseIf n.LaCum Then
+        DuyetBOM(CType(d, AssemblyDocument), n)
+    End If
+End Sub
+
+Sub DuyetKhungPhantom(ds As System.Collections.IEnumerable, cha As Nut)
+    For Each occ As ComponentOccurrence In ds
+        Dim d As Document = Nothing
+        Try
+            If occ.Suppressed OrElse occ.BOMStructure <> BOMStructureEnum.kPhantomBOMStructure OrElse _
+               occ.DefinitionDocumentType <> DocumentTypeEnum.kAssemblyDocumentObject Then Continue For
+            d = CType(occ.Definition.Document, Document)
+        Catch
             Continue For
-        End If
-        ' .iam đã mang mã chi tiết (không đuôi .00): là chi tiết như Creat_Drawing_STV, không xét bên trong
-        Dim mc As MaHieu = PhanTichMa(n.PNCu)
-        Dim tg As Integer
-        If n.LaCum AndAlso Not mach AndAlso mc.HopLe AndAlso mc.So.Length = m_NTH + 2 AndAlso VaiTroTheoMa(mc.So, m_NTH, tg) = VT_CHI_TIET Then n.LaCum = False
-        If mach Then
-            m_SoTrongMach += DemLinhKien(d)
-        ElseIf n.LaCum Then
-            DuyetBOM(CType(d, AssemblyDocument), n)
+        End Try
+        If Not LaKhung(d) Then
+            DuyetKhungPhantom(occ.SubOccurrences, cha)
+        ElseIf m_DaXet.Add(d.FullFileName) Then
+            XetKhung(CType(d, AssemblyDocument), cha, True)
         End If
     Next
 End Sub
+
+' Cụm khung: không đọc BOM (không phải bật Structured BOM của file khung); chi tiết người dùng tự thêm vào khung
+' (không phải thanh khung) vẫn được cấp PN
+Sub XetKhung(khung As AssemblyDocument, cha As Nut, phantom As Boolean)
+    Dim d As Document = CType(khung, Document)
+    Dim n As New Nut(d, True)
+    n.LaKhung = True
+    n.KhungPhantom = phantom
+    n.TenGoiF = TenGoi(d.PropertySets)
+    Dim vt As String = LayIProp(d.PropertySets, "Inventor User Defined Properties", IPROP_VAI_TRO)
+    n.EpVaiTro = VaiTroTheoChu(vt)
+    n.DaTheoCha = LaTheoCha(vt)
+    If n.EpVaiTro = VT_CHI_TIET Then n.LaCum = False
+    If n.DaTheoCha Then n.QD = QD_THEO_CHA
+    n.Cha = cha
+    cha.Con.Add(n)
+    For Each occ As ComponentOccurrence In khung.ComponentDefinition.Occurrences
+        Try
+            If Not occ.Suppressed Then XetLinhKien(occ.Definition, occ.BOMStructure, n)
+        Catch
+        End Try
+    Next
+End Sub
+
+' Cụm chỉ gồm đúng 1 khung chưa có PN riêng (kể cả kèm bu lông, sản phẩm mua, file phác thảo dựng khung):
+' cụm đó chính là bản vẽ lắp khung, khung bên trong không cần PN nữa
+Sub KhungTheoCha(cha As Nut)
+    Dim khung As Nut = Nothing
+    For Each c As Nut In cha.Con
+        If c.LaKhung Then
+            If khung IsNot Nothing Then Exit Sub
+            khung = c
+        ElseIf c.QD <> QD_MUA AndAlso Not LaPhacThao(c.Doc) Then
+            Exit Sub
+        End If
+    Next
+    If khung Is Nothing OrElse Not khung.KhungPhantom OrElse Not LaPNKhungMacDinh(khung.PNCu, khung.Ten) Then Exit Sub
+    khung.QD = QD_THEO_CHA
+End Sub
+
+' Việc phải làm với BOM Structure của khung khi áp dụng: 1 = Phantom -> Normal, 2 = Normal -> Phantom, 0 = không
+Function DoiBOMKhung(n As Nut) As Integer
+    If Not n.LaKhung Then Return 0
+    If n.QD = QD_THEO_CHA Then Return If(n.KhungPhantom, 0, 2)
+    Return If(n.KhungPhantom AndAlso n.PNMoi <> "", 1, 0)
+End Function
 
 ' Số linh kiện cấp 1 bên trong mạch điện tử (không cấp mã). Đếm occurrence, không đọc BOM để không phải
 ' bật Structured BOM (làm thay đổi file mạch)
@@ -479,7 +568,7 @@ Sub DangKyCay(n As Nut)
                 If CuaSanPham(m0) AndAlso m0.So.Length = m_NTH + 2 Then DangKy(m_SoDung, m0.So)
             Next
             Dim m As MaHieu = PhanTichMa(c.PNXet())
-            If c.QD <> QD_CAP_MOI AndAlso m.HopLe Then
+            If c.QD <> QD_CAP_MOI AndAlso c.QD <> QD_THEO_CHA AndAlso m.HopLe Then
                 Dim t As Integer
                 If Not CuaSanPham(m) Then
                     DangKyTrung(m.Raw, c, c.Ten)
@@ -519,9 +608,14 @@ Sub BaoCanhBao(n As Nut, s As String)
 End Sub
 
 ' Giữ mã đã đúng (kiểm tra khớp cụm cha), đổi tiền tố cũ, giữ ngoại lệ, cấp số cho file chưa có mã;
-' con của cụm đi sau cụm
-Sub CapMaCay(cha As Nut)
-    For Each c As Nut In cha.Con
+' con của cụm đi sau cụm. nguon: khung "Theo cụm cha" - chi tiết thêm trong khung lấy số theo cụm cha
+Sub CapMaCay(cha As Nut, Optional nguon As Nut = Nothing)
+    For Each c As Nut In If(nguon, cha).Con
+        If c.QD = QD_THEO_CHA Then
+            c.KetQua = "Theo cụm cha: không PN riêng, thanh khung ghi ở bảng kê của " & cha.Ten
+            CapMaCay(cha, c)
+            Continue For
+        End If
         If c.QD = QD_MUA Then
             c.KetQua = "Sản phẩm mua (PN trống)"
             Continue For
@@ -582,6 +676,8 @@ Sub CapMaCay(cha As Nut)
                 BaoCanhBao(c, "mã cũ " & m.Raw & " là mã sản phẩm (mọi nhóm 00) - cấp mã mới.")
             ElseIf m.HopLe Then
                 BaoCanhBao(c, "mã cũ " & m.Raw & " có " & m.So.Length & " nhóm số hiệu (sản phẩm dùng " & (m_NTH + 2) & ") - cấp mã mới.")
+            ElseIf c.LaKhung AndAlso LaPNKhungMacDinh(pn, c.Ten) Then
+                c.GhiChu = "khung chưa có PN riêng"
             ElseIf LaPNMacDinh(pn, c.Ten) Then
                 c.GhiChu = "PN mặc định (tên file)"
             ElseIf pn <> "" Then
@@ -590,7 +686,7 @@ Sub CapMaCay(cha As Nut)
             CapMaMoi(cha, c)
         End If
         ' Xét bên trong tổ hợp / đơn vị lắp (như Creat_Drawing_STV: không xét bên trong chi tiết, mạch)
-        If c.LaCum AndAlso Not c.LaMach AndAlso (c.VaiTro = VT_TO_HOP OrElse c.VaiTro = VT_DON_VI_LAP) Then
+        If c.LaCum AndAlso Not c.LaMach AndAlso (c.VaiTro = VT_TO_HOP OrElse c.VaiTro = VT_DON_VI_LAP OrElse (c.LaKhung AndAlso c.VaiTro = VT_CHI_TIET)) Then
             CapMaCay(c)
         Else
             ChuaXet(c, "Không xét: cụm cha " & c.Ten & " chưa có mã")
@@ -623,6 +719,9 @@ Sub CapMaMoi(cha As Nut, c As Nut)
             vt = VT_TO_HOP
         ElseIf cha.VaiTro = VT_TO_HOP Then
             vt = VT_DON_VI_LAP
+        ElseIf c.LaKhung AndAlso cha.VaiTro = VT_DON_VI_LAP Then
+            vt = VT_CHI_TIET
+            BaoCanhBao(c, "khung nằm trong đơn vị lắp nên lấy số chi tiết (TT05 chỉ có 1 nhóm đơn vị lắp); vẫn có bảng kê + bản vẽ lắp.")
         Else
             BaoLoi(c, "cụm nằm trong đơn vị lắp " & cha.Ten & " (" & cha.Ma.Raw & ") - TT05 chỉ có 1 nhóm đơn vị lắp. " & _
                       "Tăng số nhóm tổ hợp (sản phẩm mới) hoặc đặt " & IPROP_VAI_TRO & " = Chi tiết.")
@@ -664,18 +763,34 @@ Function VaiTroDuKien(cha As Nut, c As Nut, ByRef tang As Integer) As Integer
     Return VT_DON_VI_LAP
 End Function
 
-' Mã trong sổ đăng ký thuộc file khác (file đổi tên, chép file, nhập tay trùng mã đã cấp)
-Sub KiemTraSo(n As Nut)
-    For Each c As Nut In n.Con
-        If c.Ma IsNot Nothing AndAlso Not c.NgoaiLe AndAlso c.QD <> QD_MUA AndAlso c.Ma.AA = m_AA AndAlso c.Ma.KH = m_KH Then
-            Dim ma As String = c.Ma.Raw
-            Dim d As DongSo = m_So.Find(Function(x As DongSo) x.Ma = ma)
-            If d IsNot Nothing AndAlso d.File <> "" AndAlso Not String.Equals(d.File, FileSo(c.Doc), StringComparison.OrdinalIgnoreCase) Then
-                BaoCanhBao(c, "mã " & ma & " trong sổ đăng ký là của " & d.File & If(d.TrangThai = "", "", " (" & d.TrangThai & ")") & ".")
-            End If
-        End If
-        KiemTraSo(c)
+' So mã đang giữ với sổ đăng ký, ghép theo FILE:
+'   - sổ ghi mã này cho 1 file vẫn còn trong mô hình: PN được đánh lại ngoài rule sau lần ghi sổ, sổ cũ chứ không
+'     phải trùng mã (trùng thật giữa 2 file trong mô hình đã báo LỖI) -> không cảnh báo từng dòng
+'   - file đó không còn trong mô hình (đã xóa / đổi tên / thuộc cụm khác khi mở riêng 1 cụm) -> cảnh báo
+Sub KiemTraSo(goc As Nut)
+    If m_So.Count = 0 Then Exit Sub
+    Dim cacNut As New List(Of Nut)
+    LayTatCa(goc, cacNut)
+    Dim theoFile As New Dictionary(Of String, DongSo)(StringComparer.OrdinalIgnoreCase)
+    For Each d As DongSo In m_So
+        If d.TrangThai = TT_DANG_DUNG Then theoFile(d.File) = d
     Next
+    Dim laSP As Boolean = (goc.VaiTro = VT_SAN_PHAM)
+    Dim lech As Integer = 0
+    For Each c As Nut In cacNut
+        If c.Ma Is Nothing OrElse c.NgoaiLe OrElse c.QD = QD_MUA OrElse c.Ma.AA <> m_AA OrElse c.Ma.KH <> m_KH Then Continue For
+        Dim ma As String = c.Ma.Raw, f As String = FileSo(c.Doc)
+        Dim cu As DongSo = Nothing
+        If theoFile.TryGetValue(f, cu) AndAlso cu.Ma <> ma AndAlso c.PNCu = ma Then lech += 1
+        If c Is goc Then Continue For
+        For Each d As DongSo In m_So
+            If d.Ma <> ma OrElse d.TrangThai = TT_DA_CHUYEN OrElse d.File = "" OrElse String.Equals(d.File, f, StringComparison.OrdinalIgnoreCase) Then Continue For
+            If laSP AndAlso m_FileMoHinh.Contains(d.File) Then Continue For
+            BaoCanhBao(c, If(laSP, "mã này từng cấp cho " & d.File & " (không còn trong mô hình): Áp dụng sẽ chuyển mã sang file này; mã cũ đã ban hành thì chọn Cấp số mới.", _
+                                   "mã này trong sổ đăng ký là của " & d.File & "."))
+        Next
+    Next
+    If lech > 0 Then m_CanhBao.Add("Sổ đăng ký cũ hơn mô hình: " & lech & " file đã đổi mã ngoài rule. Bấm Áp dụng để ghi lại sổ theo mã hiện tại (mã cũ chuyển sang cột Mã cũ).")
 End Sub
 
 Sub LayTatCa(n As Nut, ds As List(Of Nut))
@@ -734,7 +849,8 @@ Function BangDuyet() As Boolean
         .Padding = New System.Windows.Forms.Padding(8, 6, 8, 0)}
     tren.Text = "Mã file đang mở: " & m_Goc.PNMoi & "   (" & TenNganh(m_AA) & "; " & m_NTH & " nhóm tổ hợp, " & m_W & " chữ số / nhóm)" & vbCrLf & _
                 "Cột Xử lý: Tự động = giữ mã đúng, cấp số cho PN trống / sai;  Giữ PN cũ = ngoại lệ không theo TT05;  Cấp số mới;  Nhập tay (sửa ô PN áp dụng). " & _
-                "Dòng PN trống: Sản phẩm mua hoặc Cấp số mới." & vbCrLf & _
+                "Dòng PN trống: Sản phẩm mua hoặc Cấp số mới. " & _
+                "Khung (Frame): 1 PN cho khung, hoặc Theo cụm cha." & vbCrLf & _
                 "Rule tính lại cả cây sau mỗi lần sửa. Màu: xanh = mã mới / đổi, vàng = cảnh báo / ngoại lệ, đỏ = lỗi, chữ xám = sản phẩm mua."
     Dim duoi As New System.Windows.Forms.FlowLayoutPanel With {.Dock = System.Windows.Forms.DockStyle.Bottom, .AutoSize = True, _
         .FlowDirection = System.Windows.Forms.FlowDirection.RightToLeft, .Padding = New System.Windows.Forms.Padding(6)}
@@ -785,6 +901,8 @@ Sub ThemDongCay(n As Nut, muc As Integer)
         xl.Items.Add(QD_TEN(QD_TU_DONG))
         xl.ReadOnly = True
         r.Cells(C_PN).ReadOnly = True
+    ElseIf n.LaKhung Then
+        xl.Items.AddRange(QD_TEN(QD_TU_DONG), QD_TEN(QD_GIU), QD_TEN(QD_CAP_MOI), QD_TEN(QD_NHAP), QD_TEN(QD_THEO_CHA))
     ElseIf n.PNTrong Then
         xl.Items.AddRange(QD_TEN(QD_MUA), QD_TEN(QD_CAP_MOI), QD_TEN(QD_NHAP))
     Else
@@ -814,7 +932,7 @@ Sub VeLai()
                 mau = System.Drawing.Color.Honeydew
             End If
             r.DefaultCellStyle.BackColor = mau
-            r.DefaultCellStyle.ForeColor = If(n.QD = QD_MUA, System.Drawing.Color.Gray, System.Drawing.Color.Empty)
+            r.DefaultCellStyle.ForeColor = If(n.QD = QD_MUA OrElse n.QD = QD_THEO_CHA, System.Drawing.Color.Gray, System.Drawing.Color.Empty)
             Dim an As Boolean = m_chkAnMua.Checked AndAlso n.QD = QD_MUA
             If r.Visible = an Then
                 Try
@@ -830,21 +948,24 @@ Sub VeLai()
 End Sub
 
 Function PNHienThi(n As Nut) As String
-    If n.QD = QD_MUA Then Return ""
+    If n.QD = QD_MUA OrElse n.QD = QD_THEO_CHA Then Return ""
     If n.PNMoi <> "" Then Return n.PNMoi
     Return n.PNXet()
 End Function
 
 Function TenVaiTroDong(n As Nut) As String
     If n.QD = QD_MUA Then Return "Mua"
+    If n.QD = QD_THEO_CHA Then Return "Khung"
     If n.VaiTro = VT_KHONG_RO Then Return "?"
-    Return TenVaiTro(n.VaiTro) & If(n.VaiTro = VT_TO_HOP, " " & n.Tang, "") & If(n.LaMach, " (mạch)", "")
+    Return TenVaiTro(n.VaiTro) & If(n.VaiTro = VT_TO_HOP, " " & n.Tang, "") & If(n.LaMach, " (mạch)", "") & If(n.LaKhung, " (khung)", "")
 End Function
 
 ' Loại bản vẽ Creat_Drawing_STV sẽ xuất cho file này
 Function LoaiBanVe(n As Nut) As String
     If n.QD = QD_MUA Then Return "Không"
+    If n.QD = QD_THEO_CHA Then Return "Theo cụm cha"
     If n.LaMach Then Return "Bộ mạch"
+    If n.LaKhung Then Return If(n.LaCum, "BV lắp + BK", "BV chi tiết")
     Select Case n.VaiTro
         Case VT_SAN_PHAM, VT_TO_HOP, VT_DON_VI_LAP
             Return "BV lắp + BK"
@@ -862,16 +983,20 @@ Function MoTaKetQua(n As Nut) As String
     Next
     t.AddRange(n.CanhBao)
     If n.GhiChu <> "" Then t.Add(n.GhiChu)
+    If DoiBOMKhung(n) = 1 Then t.Add("áp dụng: đổi BOM của khung Phantom → Normal")
+    If DoiBOMKhung(n) = 2 Then t.Add("áp dụng: đổi BOM của khung Normal → Phantom")
     Return String.Join(" | ", t)
 End Function
 
 Function TomTat() As String
     Dim ds As New List(Of Nut)
     LayTatCa(m_Goc, ds)
-    Dim giu As Integer = 0, moi As Integer = 0, ngoaiLe As Integer = 0, mua As Integer = 0
+    Dim giu As Integer = 0, moi As Integer = 0, ngoaiLe As Integer = 0, mua As Integer = 0, theoCha As Integer = 0
     For Each n As Nut In ds
         If n.QD = QD_MUA Then
             mua += 1
+        ElseIf n.QD = QD_THEO_CHA Then
+            theoCha += 1
         ElseIf n.NgoaiLe Then
             ngoaiLe += 1
         ElseIf n.PNMoi <> "" AndAlso n.PNMoi <> n.PNCu Then
@@ -881,9 +1006,10 @@ Function TomTat() As String
         End If
     Next
     Return "Giữ mã: " & giu & "     Mã mới / đổi: " & moi & "     Ngoại lệ: " & ngoaiLe & "     PN trống (sản phẩm mua): " & mua & _
+           If(theoCha > 0, "     Khung theo cụm cha: " & theoCha, "") & _
            "     Lỗi: " & m_Loi.Count & "     Cảnh báo: " & m_CanhBao.Count & vbCrLf & _
            "Không có trong bảng: " & m_SoMua & " dòng Purchased / linh kiện ảo, " & m_SoTieuChuan & " Content Center, " & _
-           m_SoTrongMach & " linh kiện trong mạch." & If(m_FileSo = "", "", "     Sổ đăng ký: " & m_So.Count & " mã (" & m_FileSo & ")")
+           m_SoTrongMach & " linh kiện trong mạch, " & m_SoThanhKhung & " thanh khung (Frame)." & If(m_FileSo = "", "", "     Sổ đăng ký: " & m_So.Count & " mã (" & m_FileSo & ")")
 End Function
 
 ' Chọn ở cột Xử lý: ghi ngay để tính lại không phải chờ rời ô
@@ -952,14 +1078,18 @@ End Sub
 Function ApDungMa(ByRef coLoi As Boolean) As String
     Dim ds As New List(Of Nut)
     LayTatCa(m_Goc, ds)
-    Dim soDoi As Integer = 0, soGhi As Integer = 0, soVT As Integer = 0
+    Dim soDoi As Integer = 0, soGhi As Integer = 0, soVT As Integer = 0, soKhung As Integer = 0
     Dim loiGhi As New List(Of String)
     Dim chayLai As New List(Of String)
     For Each n As Nut In ds
         If n.QD = QD_MUA Then Continue For
         Dim doiPN As Boolean = n.PNMoi <> "" AndAlso n.PNMoi <> n.PNCu
         Dim ghiVT As Boolean = n.NgoaiLe AndAlso n.EpVaiTro = VT_KHONG_RO AndAlso n.VaiTro <> VT_KHONG_RO
-        If Not doiPN AndAlso Not ghiVT Then Continue For
+        ' khung có PN riêng nhưng để theo cụm cha: ghi lại lựa chọn; chọn khác đi thì xóa
+        Dim theoCha As Boolean = n.LaKhung AndAlso n.QD = QD_THEO_CHA AndAlso Not n.DaTheoCha AndAlso Not LaPNKhungMacDinh(n.PNCu, n.Ten)
+        Dim boTheoCha As Boolean = n.DaTheoCha AndAlso n.QD <> QD_THEO_CHA AndAlso Not ghiVT
+        Dim doiBOM As Integer = DoiBOMKhung(n)
+        If Not doiPN AndAlso Not ghiVT AndAlso Not theoCha AndAlso Not boTheoCha AndAlso doiBOM = 0 Then Continue For
         If doiPN Then soDoi += 1
         Try
             If Not n.Doc.IsModifiable Then Throw New Exception("file chỉ đọc / thư viện")
@@ -973,6 +1103,12 @@ Function ApDungMa(ByRef coLoi As Boolean) As String
                 GhiIPropCustom(n.Doc, IPROP_VAI_TRO, TenVaiTro(n.VaiTro))
                 soVT += 1
             End If
+            If theoCha Then GhiIPropCustom(n.Doc, IPROP_VAI_TRO, TEN_THEO_CHA)
+            If boTheoCha Then GhiIPropCustom(n.Doc, IPROP_VAI_TRO, "")
+            If doiBOM <> 0 Then
+                CType(n.Doc, AssemblyDocument).ComponentDefinition.BOMStructure = If(doiBOM = 1, BOMStructureEnum.kNormalBOMStructure, BOMStructureEnum.kPhantomBOMStructure)
+                soKhung += 1
+            End If
         Catch ex As Exception
             loiGhi.Add(n.Ten & ": " & ex.Message)
         End Try
@@ -981,6 +1117,7 @@ Function ApDungMa(ByRef coLoi As Boolean) As String
     coLoi = loiGhi.Count > 0
     Dim s As String = "Đã ghi Part Number cho " & soGhi & "/" & soDoi & " file."
     If soVT > 0 Then s &= vbCrLf & "Ghi " & IPROP_VAI_TRO & " cho " & soVT & " file ngoại lệ (PN không theo TT05)."
+    If soKhung > 0 Then s &= vbCrLf & "Đổi BOM Structure của " & soKhung & " khung (có PN riêng: Normal; theo cụm cha: Phantom)."
     If loiGhi.Count > 0 Then s &= vbCrLf & vbCrLf & "Không ghi được:" & DanhSach(loiGhi, 10)
     If chayLai.Count > 0 Then s &= vbCrLf & vbCrLf & "Cụm trước đây PN trống nay có mã - chạy lại rule để cấp mã cho file bên trong:" & DanhSach(chayLai, 5)
     If fileSo <> "" Then s &= vbCrLf & vbCrLf & "Sổ đăng ký: " & fileSo
@@ -1017,9 +1154,17 @@ Sub DocSoDangKy(asm As AssemblyDocument, laSanPham As Boolean)
     m_FileSo = TimFileSo(asm, laSanPham)
     Dim ls As String = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ListSeparator
     m_SepSo = If(ls.Length = 1, ls(0), ","c)     ' dấu phân cách Excel của máy (máy tiếng Việt thường là ;)
+    m_FileMoHinh.Add(FileSo(CType(asm, Document)))
+    For Each d As Document In asm.AllReferencedDocuments
+        m_FileMoHinh.Add(FileSo(d))
+    Next
     If m_FileSo = "" OrElse Not System.IO.File.Exists(m_FileSo) Then Exit Sub
     Try
         m_So = DocSo(System.IO.File.ReadAllLines(m_FileSo, System.Text.Encoding.UTF8), m_SepSo)
+        ' sổ của bản cũ ghi đường dẫn đầy đủ cho file ngoài thư mục sổ
+        For Each d As DongSo In m_So
+            If d.File <> "" Then d.File = DuongDanSo(d.File, System.IO.Path.GetDirectoryName(m_FileSo))
+        Next
     Catch ex As Exception
         m_LoiChung.Add("Không đọc được sổ đăng ký " & m_FileSo & " (" & ex.Message & "): số đã cấp trước đây có thể bị cấp lại.")
     End Try
@@ -1027,24 +1172,20 @@ End Sub
 
 ' Đường dẫn file ghi trong sổ: tương đối với thư mục sổ
 Function FileSo(d As Document) As String
-    Dim f As String = d.FullFileName
-    If m_FileSo = "" Then Return System.IO.Path.GetFileName(f)
-    Dim thu As String = System.IO.Path.GetDirectoryName(m_FileSo).TrimEnd("\"c) & "\"
-    If f.StartsWith(thu, StringComparison.OrdinalIgnoreCase) Then Return f.Substring(thu.Length)
-    Return f
+    Return DuongDanSo(d.FullFileName, If(m_FileSo = "", "", System.IO.Path.GetDirectoryName(m_FileSo)))
 End Function
 
 Function GhiSoDangKy(ds As List(Of Nut)) As String
     If m_FileSo = "" Then Return ""
     Dim ngay As String = DateTime.Now.ToString("dd/MM/yyyy")
-    Dim dung As New HashSet(Of String)
+    Dim cay As New List(Of DongSo)
     For Each n As Nut In ds
         If n.QD = QD_MUA OrElse n.NgoaiLe OrElse n.Ma Is Nothing OrElse n.PNMoi = "" Then Continue For
         If n.Ma.AA <> m_AA OrElse n.Ma.KH <> m_KH Then Continue For
-        CapNhatSo(m_So, n.Ma.Raw, n.PNCu, FileSo(n.Doc), n.TenGoiF, TenVaiTro(n.VaiTro) & If(n.LaMach, " (mạch)", ""), ngay)
-        dung.Add(n.Ma.Raw)
+        cay.Add(New DongSo With {.Ma = n.Ma.Raw, .MaCu = n.PNCu, .File = FileSo(n.Doc), .TenGoi = n.TenGoiF, _
+                                 .VaiTro = TenVaiTro(n.VaiTro) & If(n.LaMach, " (mạch)", "")})
     Next
-    If m_Goc.VaiTro = VT_SAN_PHAM Then DanhDauKhongCon(m_So, dung)
+    DongBoSo(m_So, cay, m_FileMoHinh, m_Goc.VaiTro = VT_SAN_PHAM, ngay)
     Try
         System.IO.File.WriteAllLines(m_FileSo, GhiSo(m_So, m_SepSo), New System.Text.UTF8Encoding(True))
         Return m_FileSo
@@ -1090,6 +1231,13 @@ Function LapBaoCao(daGhi As Boolean) As String
         sb.AppendLine("  " & n.Ten & If(n.TenGoiF = "", "", "  (" & n.TenGoiF & ")"))
     Next
     sb.AppendLine()
+    Dim kh As List(Of Nut) = ds.FindAll(Function(n As Nut) n.LaKhung)
+    sb.AppendLine("KHUNG (Frame Generator): " & kh.Count & ", " & m_SoThanhKhung & " thanh khung không cấp PN")
+    For Each n As Nut In kh
+        sb.AppendLine("  " & If(n.QD = QD_THEO_CHA, "(theo cụm cha)", n.PNMoi).PadRight(32) & " " & n.Ten & If(n.TenGoiF = "", "", "  (" & n.TenGoiF & ")") & _
+                      If(DoiBOMKhung(n) = 1, "  BOM Phantom -> Normal", If(DoiBOMKhung(n) = 2, "  BOM Normal -> Phantom", "")))
+    Next
+    sb.AppendLine()
     sb.AppendLine("LỖI: " & m_Loi.Count)
     For Each s As String In m_Loi
         sb.AppendLine("  - " & s)
@@ -1109,6 +1257,8 @@ Sub InCay(n As Nut, muc As Integer, sb As System.Text.StringBuilder)
     Dim ma As String
     If n.QD = QD_MUA Then
         ma = "(PN trống - sản phẩm mua)"
+    ElseIf n.QD = QD_THEO_CHA Then
+        ma = "(khung theo cụm cha)"
     ElseIf n.PNMoi <> "" AndAlso n.PNMoi <> n.PNCu Then
         ma = "*" & n.PNMoi & If(n.PNCu = "", "", " (" & n.PNCu & ")")
     ElseIf n.PNMoi <> "" Then
@@ -1116,8 +1266,7 @@ Sub InCay(n As Nut, muc As Integer, sb As System.Text.StringBuilder)
     Else
         ma = If(n.PNCu = "", "(chưa có mã)", n.PNCu & " (chưa cấp được)")
     End If
-    sb.AppendLine(New String(" "c, 2 + muc * 3) & ma & If(n.NgoaiLe, " [ngoại lệ]", "") & "   " & TenVaiTro(n.VaiTro) & _
-                  If(n.VaiTro = VT_TO_HOP, " " & n.Tang, "") & If(n.LaMach, " (mạch)", "") & "   " & n.Ten)
+    sb.AppendLine(New String(" "c, 2 + muc * 3) & ma & If(n.NgoaiLe, " [ngoại lệ]", "") & "   " & TenVaiTroDong(n) & "   " & n.Ten)
     For Each c As Nut In n.Con
         InCay(c, muc + 1, sb)
     Next
@@ -1234,6 +1383,41 @@ Function DongBOM(asm As AssemblyDocument) As List(Of BOMRow)
     Next
     rows.Sort(Function(a As BOMRow, b As BOMRow) SoSanhViTri(a.ItemNumber, b.ItemNumber))
     Return rows
+End Function
+
+' Khung Frame Generator: nhận theo DocumentInterest, không theo tên file. FrameDoc cụm khung, SkeletonDoc khung
+' xương, SolveAssemblyDoc cụm chứa khung, còn lại (FrameMemberDoc, EndPlate...) là thanh / tấm bịt của khung
+Private Const FG_CLIENT_ID As String = "{AC211AE0-A7A5-4589-916D-81C529DA6D17}"
+
+Function LoaiFrame(d As Document) As String
+    Try
+        If Not d.DocumentInterests.HasInterest(FG_CLIENT_ID) Then Return ""
+        For Each i As DocumentInterest In d.DocumentInterests
+            If String.Equals(i.ClientId, FG_CLIENT_ID, StringComparison.OrdinalIgnoreCase) Then Return i.Name
+        Next
+    Catch
+    End Try
+    Return ""
+End Function
+
+Function LaKhung(d As Document) As Boolean
+    Return d.DocumentType = DocumentTypeEnum.kAssemblyDocumentObject AndAlso LoaiFrame(d) = "FrameDoc"
+End Function
+
+Function LaThanhKhung(d As Document) As Boolean
+    If d.DocumentType <> DocumentTypeEnum.kPartDocumentObject Then Return False
+    Dim t As String = LoaiFrame(d)
+    Return t <> "" AndAlso t <> "SkeletonDoc"
+End Function
+
+' File .ipt chỉ có phác thảo (dựng khung), không có vật thể
+Function LaPhacThao(d As Document) As Boolean
+    If d.DocumentType <> DocumentTypeEnum.kPartDocumentObject Then Return False
+    Try
+        Return CType(d, PartDocument).ComponentDefinition.SurfaceBodies.Count = 0
+    Catch
+        Return False
+    End Try
 End Function
 
 Function LaContentCenter(d As Document) As Boolean
@@ -1419,6 +1603,8 @@ End Function
 
 ' Mã con đã có có khớp vị trí trong cụm cha không: "" = khớp, còn lại là mô tả chỗ lệch
 Function KiemTraViTri(chaSo As String(), chaVT As Integer, chaTang As Integer, conSo As String(), conVT As Integer, conTang As Integer, nTH As Integer) As String
+    ' Cụm lồng trong đơn vị lắp mang số đơn vị lắp ngang hàng của cùng tổ hợp (TT05 chỉ có 1 nhóm đơn vị lắp): chấp nhận
+    If chaVT = VT_DON_VI_LAP AndAlso conVT = VT_DON_VI_LAP AndAlso String.Join(".", chaSo, 0, nTH) = String.Join(".", conSo, 0, nTH) Then Return ""
     Dim khe As Integer = KheCuaCon(chaVT, chaTang, conVT, nTH)
     If conVT = VT_TO_HOP AndAlso conTang <> chaTang + 1 Then khe = -1
     If khe < 0 Then Return TenVaiTro(conVT).ToLower() & " không đặt trực tiếp trong " & TenVaiTro(chaVT).ToLower() & " được"
@@ -1520,6 +1706,17 @@ Function LaPNMacDinh(pn As String, tenFile As String) As Boolean
     Return pn <> "" AndAlso String.Equals(pn, System.IO.Path.GetFileNameWithoutExtension(tenFile), StringComparison.OrdinalIgnoreCase)
 End Function
 
+' PN Inventor tự đặt cho cụm khung ("" / tên file / "Frame 1774835699971"): khung chưa có PN riêng
+Function LaPNKhungMacDinh(pn As String, tenFile As String) As Boolean
+    Return pn = "" OrElse LaPNMacDinh(pn, tenFile) OrElse Regex.IsMatch(pn, "^Frame ?\d+(_MIR\d*)?$", RegexOptions.IgnoreCase)
+End Function
+
+' iProperty IPROP_VAI_TRO của khung ghi ở bảng kê cụm cha (rule Creat_Drawing_STV đọc cùng giá trị)
+Private Const TEN_THEO_CHA As String = "Theo cụm cha"
+Function LaTheoCha(s As String) As Boolean
+    Return KhongDau(If(s, "")).ToLower().Replace(" ", "") = "theocumcha"
+End Function
+
 ' Sổ đăng ký mã (CSV mở bằng Excel): mỗi mã đã cấp 1 dòng, không xóa dòng nên số đã dùng (cả mã cũ) không bị
 ' cấp lại khi file bị xóa hay đổi mã
 Class DongSo
@@ -1534,6 +1731,7 @@ End Class
 Private SO_COT As String() = {"Mã", "File", "Tên gọi", "Vai trò", "Ngày cấp", "Trạng thái", "Mã cũ"}
 Private Const TT_DANG_DUNG As String = "Đang dùng"
 Private Const TT_KHONG_CON As String = "Không còn trong mô hình"
+Private Const TT_DA_CHUYEN As String = "Mã đã chuyển cho file khác"
 
 ' 1 dòng CSV: ô trong ngoặc kép được chứa dấu phân cách, "" là 1 dấu ngoặc kép
 Function TachCSV(s As String, sep As Char) As List(Of String)
@@ -1633,31 +1831,74 @@ Function GhiSo(ds As List(Of DongSo), sep As Char) As List(Of String)
     Return kq
 End Function
 
-' Ghi mã đang dùng vào sổ. File đổi mã (maCu có trong sổ): dòng cũ đổi thành mã mới, mã cũ chuyển sang cột Mã cũ
-Sub CapNhatSo(ds As List(Of DongSo), ma As String, maCu As String, file As String, ten As String, vaiTro As String, ngay As String)
-    If maCu = ma Then maCu = ""
-    Dim d As DongSo = ds.Find(Function(x As DongSo) x.Ma = ma)
-    If d Is Nothing AndAlso maCu <> "" Then
-        d = ds.Find(Function(x As DongSo) x.Ma = maCu)
-        If d IsNot Nothing Then d.Ma = ma
-    End If
-    If d Is Nothing Then
-        d = New DongSo With {.Ma = ma, .NgayCap = ngay}
-        ds.Add(d)
-    End If
-    If maCu <> "" Then d.MaCu = ThemMaCu(d.MaCu, maCu)
-    d.File = file
-    d.TenGoi = ten
-    d.VaiTro = vaiTro
-    d.TrangThai = TT_DANG_DUNG
-End Sub
-
-Function ThemMaCu(dsMa As String, ma As String) As String
-    For Each x As String In TachMaCu(dsMa)
-        If x = ma Then Return dsMa
+' Đường dẫn file (đầy đủ hoặc tương đối với thu) -> dạng ghi trong sổ: tương đối với thư mục sổ ("..\Cum\A.iam"),
+' khác ổ đĩa thì để đầy đủ. Chuyển cả dự án sang chỗ khác thì sổ vẫn đúng
+Function DuongDanSo(f As String, thu As String) As String
+    If thu = "" Then Return System.IO.Path.GetFileName(f)
+    Dim a As String() = System.IO.Path.GetFullPath(thu).TrimEnd("\"c).Split("\"c)
+    Dim b As String() = System.IO.Path.GetFullPath(System.IO.Path.Combine(thu, f)).Split("\"c)
+    Dim k As Integer = 0
+    Do While k < a.Length AndAlso k < b.Length - 1 AndAlso String.Equals(a(k), b(k), StringComparison.OrdinalIgnoreCase)
+        k += 1
+    Loop
+    If k = 0 Then Return String.Join("\", b)
+    Dim kq As String = ""
+    For i As Integer = k To a.Length - 1
+        kq &= "..\"
     Next
-    Return If(dsMa = "", ma, dsMa & ", " & ma)
+    Return kq & String.Join("\", b, k, b.Length - k)
 End Function
+
+' Ghi lại sổ theo mã hiện tại của mô hình (cay: Ma, MaCu = PN trước khi ghi, File, TenGoi, VaiTro). Ghép dòng sổ với mô
+' hình theo FILE, không theo mã: PN đánh lại hàng loạt thì mã cũ của file này có thể đã là mã của file kia.
+'   - file đổi mã: sửa mã trên dòng của file, mã trước đó sang cột Mã cũ, giữ ngày cấp
+'   - file dời thư mục (không còn đường dẫn cũ, trùng tên file duy nhất): vẫn là dòng cũ
+'   - laSanPham (chạy trên file lắp tổng): dòng không ghép được -> "Mã đã chuyển cho file khác" nếu mã đang có file khác
+'     dùng, không thì "Không còn trong mô hình". Không xóa dòng nào
+Sub DongBoSo(ds As List(Of DongSo), cay As List(Of DongSo), moHinh As HashSet(Of String), laSanPham As Boolean, ngay As String)
+    Dim theoFile As New Dictionary(Of String, DongSo)(StringComparer.OrdinalIgnoreCase)
+    For Each d As DongSo In ds
+        If d.File <> "" AndAlso (d.TrangThai = TT_DANG_DUNG OrElse Not theoFile.ContainsKey(d.File)) Then theoFile(d.File) = d
+    Next
+    Dim daGhep As New HashSet(Of DongSo)
+    Dim dangDung As New HashSet(Of String)
+    For Each c As DongSo In cay
+        dangDung.Add(c.Ma)
+        Dim d As DongSo = Nothing
+        If Not theoFile.TryGetValue(c.File, d) OrElse daGhep.Contains(d) Then
+            Dim ten As String = System.IO.Path.GetFileName(c.File)
+            Dim cung As List(Of DongSo) = ds.FindAll(Function(x As DongSo) x.TrangThai <> TT_DA_CHUYEN AndAlso Not moHinh.Contains(x.File) AndAlso Not daGhep.Contains(x) _
+                                                     AndAlso String.Equals(System.IO.Path.GetFileName(x.File), ten, StringComparison.OrdinalIgnoreCase))
+            If cung.Count = 1 Then
+                d = cung(0)
+            Else
+                d = New DongSo With {.Ma = c.Ma, .NgayCap = ngay}
+                ds.Add(d)
+            End If
+        End If
+        daGhep.Add(d)
+        Dim cu As New List(Of String)(TachMaCu(d.MaCu))
+        For Each x As String In New String() {d.Ma, c.MaCu}
+            If x <> "" AndAlso Not cu.Contains(x) Then cu.Add(x)
+        Next
+        cu.Remove(c.Ma)
+        d.MaCu = String.Join(", ", cu)
+        d.Ma = c.Ma
+        d.File = c.File
+        d.TenGoi = c.TenGoi
+        d.VaiTro = c.VaiTro
+        d.TrangThai = TT_DANG_DUNG
+    Next
+    If Not laSanPham Then Exit Sub
+    For Each d As DongSo In ds
+        If daGhep.Contains(d) Then Continue For
+        If dangDung.Contains(d.Ma) Then
+            d.TrangThai = TT_DA_CHUYEN
+        ElseIf d.TrangThai = TT_DANG_DUNG Then
+            d.TrangThai = TT_KHONG_CON
+        End If
+    Next
+End Sub
 
 Function TachMaCu(dsMa As String) As List(Of String)
     Dim kq As New List(Of String)
@@ -1666,13 +1907,6 @@ Function TachMaCu(dsMa As String) As List(Of String)
     Next
     Return kq
 End Function
-
-' Chạy trên file lắp tổng: mã đang dùng trong sổ mà không còn trong mô hình được đánh dấu (không xóa dòng)
-Sub DanhDauKhongCon(ds As List(Of DongSo), dangDung As HashSet(Of String))
-    For Each d As DongSo In ds
-        If d.TrangThai = TT_DANG_DUNG AndAlso Not dangDung.Contains(d.Ma) Then d.TrangThai = TT_KHONG_CON
-    Next
-End Sub
 
 Function DoiDuoi(s As String, cu As String, moi As String) As String
     If s.EndsWith(cu, StringComparison.OrdinalIgnoreCase) Then Return s.Substring(0, s.Length - cu.Length) & moi
